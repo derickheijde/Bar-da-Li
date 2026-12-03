@@ -1,0 +1,129 @@
+/**
+ * Tipos e constantes compartilhados entre servidor e cliente.
+ * Somente sintaxe "apagável" (sem enums): o Node executa este arquivo direto.
+ */
+
+export const GAME_NAME = 'Boteco Cards';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 6;
+
+export const ROOM_CODE_LENGTH = 5;
+/** Sem I, O, 0 e 1 para evitar confusão ao ditar o código. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Prazo, medido pelo servidor, para denunciar a falta de UNO (seção 13). */
+export const UNO_WINDOW_MS = 3000;
+
+/** Tempo de desconexão a partir do qual o anfitrião pode remover um jogador da partida (item 15). */
+export const REMOVE_AFTER_MS = 60_000;
+
+export const NICKNAME_MAX_LENGTH = 16;
+export const AVATAR_COUNT = 12;
+
+export type RoomStatus = 'lobby' | 'playing' | 'finished';
+
+export type ErrorCode =
+  | 'INVALID_INPUT'
+  | 'INVALID_NICKNAME'
+  | 'NICKNAME_TAKEN'
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_FULL'
+  | 'GAME_IN_PROGRESS'
+  | 'SESSION_INVALID'
+  | 'ALREADY_IN_ROOM'
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'NOT_ENOUGH_PLAYERS'
+  | 'PLAYER_DISCONNECTED'
+  | 'WRONG_STATE'
+  | 'RATE_LIMITED'
+  | 'SERVER_BUSY'
+  | 'TIMEOUT'
+  // jogo
+  | 'GAME_NOT_ACTIVE'
+  | 'NOT_YOUR_TURN'
+  | 'CARD_NOT_IN_HAND'
+  | 'INVALID_PLAY'
+  | 'CANNOT_DRAW'
+  | 'CANNOT_PASS'
+  | 'COLOR_REQUIRED'
+  | 'INVALID_COLOR'
+  | 'NOT_IMPLEMENTED'
+  | 'DUPLICATE_ACTION'
+  | 'INVALID_REPORT'
+  | 'NOTHING_TO_ANNOUNCE'
+  | 'UNO_WINDOW'
+  | 'NOT_REMOVABLE';
+
+/** Dados públicos de um jogador. Nunca inclui o token de sessão. */
+export interface PublicPlayer {
+  id: string;
+  nickname: string;
+  avatar: number;
+  connected: boolean;
+  /** Há quanto tempo (ms) está desconectado; null se está conectado. */
+  offlineMs: number | null;
+  isHost: boolean;
+}
+
+/** Visão pública da sala, enviada a todos os participantes. */
+export interface RoomView {
+  code: string;
+  status: RoomStatus;
+  hostId: string;
+  players: PublicPlayer[];
+  minPlayers: number;
+  maxPlayers: number;
+  /** Quantidade de baralhos que a partida usaria com os jogadores atuais. */
+  deckCount: 1 | 2;
+}
+
+/** Identidade de sessão do jogador. O token é secreto e fica só no navegador dele. */
+export interface SessionInfo {
+  token: string;
+  playerId: string;
+  roomCode: string;
+}
+
+export interface JoinedPayload {
+  session: SessionInfo;
+  room: RoomView;
+}
+
+export type Ack<T extends object = object> =
+  | ({ ok: true } & T)
+  | { ok: false; code: ErrorCode; message: string };
+
+import type { Color, GameView } from './game.ts';
+
+export interface ClientToServerEvents {
+  'game:play': (
+    payload: { actionId: string; cardIds: string[]; chosenColors?: Color[] },
+    ack: (res: Ack) => void,
+  ) => void;
+  'game:draw': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  'game:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  'game:uno': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  'game:report': (payload: { actionId: string; targetId: string }, ack: (res: Ack) => void) => void;
+  'room:create': (payload: { nickname: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
+  'room:join': (
+    payload: { code: string; nickname: string },
+    ack: (res: Ack<JoinedPayload>) => void,
+  ) => void;
+  'room:resume': (payload: { token: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
+  'room:leave': (ack: (res: Ack) => void) => void;
+  'room:start': (ack: (res: Ack) => void) => void;
+  /** Depois do fim da partida, o anfitrião volta todos para o lobby (jogar novamente). */
+  'room:lobby': (ack: (res: Ack) => void) => void;
+  /** O anfitrião remove da partida um jogador desconectado há mais de 60 s. */
+  'room:remove': (payload: { playerId: string }, ack: (res: Ack) => void) => void;
+}
+
+export interface ServerToClientEvents {
+  'room:update': (room: RoomView) => void;
+  /** Visão privada da partida: cada jogador recebe a sua. */
+  'game:state': (view: GameView) => void;
+  /** Outra aba/dispositivo assumiu esta mesma sessão. */
+  'session:replaced': () => void;
+}

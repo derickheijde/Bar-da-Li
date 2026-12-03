@@ -1,0 +1,29 @@
+# Testes (Etapa 5)
+
+## Automáticos (`npm test`)
+| Pacote | O que cobre |
+|---|---|
+| engine | Regras (todas as cartas, combinações, compra acumulada, inversor, bloqueio, UNO por "quem aperta primeiro", vitória pendente, quem começa), baralho de 108 cartas e simulações de partidas completas com 2 a 6 jogadores |
+| server | Salas, sessões por token, reconexão, remoção de desconectado, relógio do UNO |
+| client | Seleção/preview de jogadas, posições da mesa (2–6 jogadores), sinais de animação/som |
+| server (integração) | **Partidas reais por Socket.IO** com 2, 3, 4, 5 e 6 jogadores até o fim; confere que ninguém recebe token/mão alheia, que mãos + monte + descarte = total do baralho, reconexão no meio da partida e recusa de token inválido/jogada fora da vez |
+
+`npm run typecheck` checa os tipos de todos os pacotes. A integração sobe o servidor sozinha numa porta livre.
+
+## Roteiro manual (cada item em 2, 4 e 6 jogadores)
+Use janelas anônimas/navegadores diferentes (a sessão fica no `localStorage`).
+
+1. Criar sala, entrar com o código, apelidos repetidos/inválidos recusados.
+2. Iniciar (só o anfitrião); 7 cartas para cada; ninguém vê cartas alheias (só a quantidade).
+3. Jogar 1 carta, várias cartas (combinação) e uma combinação inválida (a tela explica o motivo).
+4. Comprar 1 vez no turno (com e sem carta jogável), passar a vez, tentar comprar duas vezes (recusa).
+5. Pilha de +2/+4: responder e acumular; comprar tudo e perder a vez.
+6. Inversor e bloqueio (com 2 jogadores o bloqueio devolve a vez ao mesmo jogador).
+7. UNO: ficar com 1 carta e (a) apertar UNO primeiro, (b) outro denunciar primeiro (quem compra 2 é o dono), (c) deixar passar os 3 s.
+8. Jogar a última carta: (a) UNO primeiro → vence; (b) denúncia primeiro → compra 2 e o jogo segue; (c) ter dito UNO antes → vence sem nova janela.
+9. Vitória pendente: zerar a mão com +2/+4, resolver o UNO, e a pilha seguir para o próximo.
+10. Atualizar a página (F5) e fechar/reabrir a aba no meio da partida: volta a mesma mão.
+11. Desconectar um jogador, esperar 60 s e removê-lo (anfitrião).
+12. Fim de partida: "Jogar novamente" (começa quem ganhou) e sair da sala.
+13. Monte vazio: o descarte é reembaralhado e a partida segue.
+14. Celular: a mesa cabe na tela e os botões são tocáveis.

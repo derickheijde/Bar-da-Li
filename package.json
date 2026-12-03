@@ -1,0 +1,25 @@
+{
+  "name": "boteco-uno",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Boteco Cards: jogo de cartas multiplayer (variante de UNO) para jogar no navegador.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev:server": "npm run dev -w @boteco/server",
+    "dev:client": "npm run dev -w @boteco/client",
+    "build": "npm run build -w @boteco/client",
+    "start": "npm run start -w @boteco/server",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,117 @@
+# Interpretações confirmadas das regras
+
+Decisões aprovadas para os pontos ambíguos da especificação. As Etapas 2 e 3 (motor) devem segui-las.
+Qualquer mudança aqui precisa de confirmação do dono do projeto.
+
+## A. Pilha de compras
+
+1. **Retorno no inversor:** a compra volta para quem enviou a penalidade por último (quem jogou a última carta de compra). A cadeia de inversores vira um "pingue-pongue" entre dois jogadores.
+2. **Resposta a inversor usado numa compra:** só inversor de qualquer cor, ou bloqueio da cor do inversor. +2 e +4 não podem ser jogados nesse estado.
+3. **+4 sobre +4 em turnos diferentes:** não permitido (vários +4 só na mesma jogada, 8.3). Coringa comum também fica bloqueado com compra pendente.
+4. **Cor ativa de uma combinação:** a última carta, na ordem escolhida pelo jogador, fica no topo e define a cor ativa.
+5. **Bloqueio que cancela compra:** o turno do alvo termina e o jogador seguinte joga normalmente, sem perder a vez.
+
+## B. UNO e vitória
+
+6. **Janela de 3 s:** com 1 carta restante o jogo segue em paralelo. Com 0 cartas, as jogadas ficam congeladas até a janela fechar e a vitória ser confirmada.
+7. **Denúncia válida contra quem zerou a mão com +2/+4:** o infrator compra 2 cartas e a vitória é cancelada; a compra pendente continua valendo para o próximo jogador, pois a jogada foi legal.
+8. ~~UNO antecipado.~~ **Removido na v3.1: o UNO só existe dentro da janela (item 20).**
+9. **Denúncia:** qualquer outro jogador, uma vez por jogada, dentro dos 3 s medidos pelo servidor. A penalidade de 2 cartas é aplicada na hora.
+
+## C. Regras básicas
+
+10. ~~Compra voluntária só sem carta jogável; carta comprada só sozinha.~~ **Substituída pelo item 19 (v3.1).**
+11. **Inversor com 2 jogadores (jogada normal):** leitura literal da 11.1 (só troca o sentido; o turno passa ao único adversário). Possível opção de sala no futuro.
+12. **Combinação por símbolo em jogada normal:** bloqueio sobre bloqueio, inversor sobre inversor (qualquer cor) e +2 sobre +2. Quando a compra já foi paga, a carta do topo vale como carta comum, só para casar cor ou símbolo.
+13. **Baralho insuficiente:** o jogador compra o que existir; nenhuma carta é criada; o jogo continua.
+14. **Primeira carta não numérica:** volta ao monte, que é reembaralhado, e sorteia-se outra até sair uma numérica.
+
+## D. Multiplayer
+
+15. **Desconexão na vez de alguém:** espera 60 s; depois, o anfitrião pode "remover" o jogador e a mão dele volta ao monte (nenhuma carta se perde). *(implementado na Etapa 3)*
+16. **Anfitrião sai:** o posto passa ao jogador mais antigo da sala. Se sobrar só 1 jogador, a partida termina. *(implementado na Etapa 1)*
+17. **Sala em andamento:** só aceita reconexão pelo token de sessão. Sem modo espectador. *(implementado na Etapa 1)*
+18. **Sem timer de turno** na v1.
+
+## E. Nome
+
+"UNO" é marca registrada: o nome público do projeto é **Boteco Cards** (constante `GAME_NAME` em `packages/shared`). Arte e sons serão originais ou CC0.
+
+## Decisões de implementação (não estavam na especificação)
+
+Escolhas feitas para destravar o motor. **Digam se alguma deve mudar.**
+
+### Etapa 2: base do jogo
+
+| Situação | Comportamento atual |
+|---|---|
+| Compra e passe | Ver itens 19 e 20 (v3.1). |
+| Compra sem cartas disponíveis | Nada é criado; a vez passa. |
+| Jogador sai no meio da partida | A mão volta ao monte (reembaralhado); a vez é ajustada; com menos de 2 jogadores a partida termina sem vencedor. |
+| Ação repetida | Cada ação tem um id; o servidor rejeita um id já processado. |
+
+### Etapa 3: regras especiais
+
+| Situação | Comportamento atual |
+|---|---|
+| **Janela de UNO: prazo** | Exatamente 3 s, medidos pelo servidor, **sem tolerância de latência**. Uma denúncia que chegue um instante depois é recusada. *(Se quiserem uma folga de, por exemplo, 300 ms para conexões lentas, é uma constante só.)* |
+| Quando abre a janela | Quando a jogada termina com 0 ou 1 carta e o jogador **não** apertou UNO antes. Apertar UNO tarde demais (já com a janela aberta) não a fecha. |
+| Quem pode denunciar | Qualquer outro jogador; a primeira denúncia vale, e uma jogada só pode ser denunciada uma vez. Ninguém denuncia a si mesmo. |
+| O que encerra a janela | Fim dos 3 s, uma denúncia, **uma nova jogada do mesmo jogador**, ou ele receber cartas (compra acumulada, por exemplo). |
+| Vitória pendente | Quem zera a mão entra numa fila e só vence quando continua com 0 cartas, sem denúncia aberta contra ele e **sem compra acumulada**. Se dois jogadores zerarem na mesma pilha, vence quem zerou primeiro e continuar sem cartas. |
+| Mesa congelada | Enquanto um jogador **sem cartas** pode ser denunciado, ninguém joga, compra ou passa (a partida volta a andar quando a janela fecha). UNO e denúncia continuam permitidos. |
+| Bloqueio com 2 jogadores | O adversário perde a vez, então **quem jogou o bloqueio joga de novo** (leitura literal da 12.1). |
+| Inversor com 2 jogadores | Só inverte o sentido; a vez passa ao adversário (item 11). |
+| Inversor sobre compra | A compra volta a quem a enviou **por último**; quem respondeu passa a ser o "remetente" para o próximo inversor (pingue-pongue). O sentido da mesa não muda (11.3). |
+| Respostas depois de um inversor | Só outro inversor (qualquer cor) ou um bloqueio da cor do inversor (itens 2 e 12.3). |
+| +4 com compra pendente | Só é válido sobre um **+2** (10.1). Sobre um +4 não pode (item 3). Coringa comum nunca responde a uma compra. |
+| Bloqueio sobre compra | Cancela a compra; o jogador seguinte joga normalmente, sem perder a vez (item 5). |
+| Carta de compra já paga no topo | Vale como carta comum para casar cor ou símbolo (item 12). |
+| Cartas repetidas | A **primeira** carta, na ordem escolhida, precisa ser válida sobre a mesa; a última define a cor ativa; cada +4 pede uma cor. |
+| Jogador desconectado travando a vez | Depois de **60 s**, o anfitrião pode removê-lo: a vaga é perdida, a mão volta ao monte (item 15). O botão aparece na mesa. |
+| Fim da partida | Mostra vencedor e ranking por cartas restantes. O **anfitrião** leva todos de volta ao lobby ("Jogar novamente"); quem abandonou não volta. |
+
+## v3.1 — Ajustes pedidos após testes (substituem o que conflitar acima)
+
+### 19. Compra e passe
+| Situação | Regra |
+|---|---|
+| Compra voluntária | Uma vez por turno, **tendo ou não** carta jogável. Compra 1 carta e **continua na vez**: pode jogar (qualquer jogada válida, **inclusive várias cartas**, com a carta comprada ou não) ou passar. |
+| Compra obrigatória (pilha de +2/+4) | Compra **toda** a pilha e **perde a vez**. Vale mesmo tendo uma carta de resposta (é uma escolha do jogador). |
+| Passar a vez | Livre, a qualquer momento do turno, com ou sem carta jogável, tendo comprado ou não. **Não** vale com pilha pendente (ali é responder ou comprar). |
+| Sem cartas no monte | Compra o que existir; continua na vez e pode passar. |
+
+> ⚠️ **Para confirmar:** passar **sem ter comprado** e com carta jogável foi implementado de forma literal ("independente de ter carta"). Se não quiserem isso, é uma condição só.
+
+### 20. UNO e denúncia: vale quem aperta primeiro
+- A janela de 3 s abre **sempre** que uma jogada termina com **0 ou 1 carta** (inclusive jogando 2+ cartas e zerando a mão). Não existe mais UNO antecipado.
+- Os botões só aparecem nesse momento: **UNO!** para o dono da janela, **Denunciar** para os demais.
+- **Dono aperta primeiro:** a janela fecha, ninguém compra nada, o jogo segue (ou ele vence, se estava com 0 cartas e sem pilha pendente).
+- **Outro jogador aperta primeiro:** **o dono da janela compra 2 cartas** (nunca o denunciante), mesmo que fosse vencer. Sem vitória; o jogo segue.
+- **UNO já dito:** quem apertou UNO primeiro e continua com 1 carta **não abre nova janela** ao jogar a última (vence direto, respeitando a pilha pendente). Isso vale até ele receber cartas.
+- A janela pertence a **uma jogada de um jogador**; um jogador que já estava com 1 carta antes não é afetado por janelas de outros (o servidor sempre usa o dono da janela como alvo).
+- **Prioridade na vitória pendente (+2/+4 com mão zerada):** primeiro se resolve o UNO/denúncia (mesa congelada); só depois a pilha segue (inversor, +2 de volta, etc.). Se o dono perdeu a corrida, compra 2, a vitória cai e **a pilha continua valendo** para o próximo.
+
+### 21. Outras mudanças
+- **Baralho:** composição conferida por teste: 25 cartas por cor (um 0; dois de cada 1–9; dois +2, inverter e bloquear) + 4 curingas + 4 +4 = 108. **Ter duas cartas iguais da mesma cor é normal** (dois de cada número). Mantido: **2–4 jogadores = 1 baralho; 5–6 = 2 baralhos** (o pedido dizia "4 a 6", mas 4 está nos dois; seguimos a especificação original, 4 jogadores = 1 baralho).
+- **Quem começa:** 1ª partida sorteia; em "Jogar novamente" começa **o vencedor da anterior** (se ele saiu da sala, sorteia).
+- **Aviso de jogada:** sempre mostra "Fulano jogou N carta(s)." (já na mesa de teste; na Etapa 4 vira animação/balão).
+- **Descarte:** tocar nele abre a lista de todas as cartas jogadas, da mais antiga para a mais recente. Quando o monte acaba e o descarte é reembaralhado, a lista recomeça.
+- **Monte de compra:** mostra o verso da carta de cima e a quantidade restante.
+
+## Etapa 4: decisões de interface (sem mudança de regra)
+- Nenhuma regra mudou. A mesa só **mostra** o que o servidor envia (o servidor continua sendo a autoridade).
+- Os balões e animações vêm da diferença entre duas visões consecutivas; um jogador nunca vê cartas de outro.
+- Alguém que acabou de jogar uma carta mostra o aviso "jogou N carta(s)" também como balão sobre o jogador.
+- O histórico de jogadas continua sendo aberto tocando no descarte.
+
+## Parâmetros ajustáveis
+
+| Parâmetro | Valor | Onde |
+|---|---|---|
+| Tolerância de desconexão no lobby | 30 s | `RoomManager.lobbyGraceMs` |
+| Descarte de sala sem ninguém conectado | 10 min | `RoomManager.idleRoomMs` |
+| Máximo de salas simultâneas | 1000 | `RoomManager.maxRooms` |
+| Limite de eventos por socket | 30 por 10 s | variável `RATE_LIMIT_MAX` |
+| Janela de denúncia de UNO | 3 s | `UNO_WINDOW_MS` em `packages/shared` |
+| Remoção de jogador desconectado | 60 s | `REMOVE_AFTER_MS` (teste: variável `DISCONNECT_REMOVE_MS`) |
