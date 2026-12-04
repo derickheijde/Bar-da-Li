@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { RecordingPainter } from '../art/painter.ts';
 import { drawTableBackdrop } from '../art/tableArt.ts';
-import { TABLE_H, TABLE_W, fanOffset, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
+import { TABLE_H, TABLE_W, fanOffset, layoutFor, miniCardCount, seatOf, seatPositions, usedSlots } from './layout.ts';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
 
@@ -99,14 +99,44 @@ describe('mesas e cadeiras', () => {
 });
 
 describe('arte da mesa', () => {
-  it('desenha uma cadeira para cada lugar, o logotipo próprio e fica dentro da tela', () => {
+  it('desenha o fundo da mesa sem usar o nome da marca real', () => {
     for (const n of [2, 4, 6]) {
       const p = new RecordingPainter();
       drawTableBackdrop(p, n);
-      const texts = p.calls.filter((c) => c.op === 'text').map((c) => c.args[0]);
-      assert.ok(texts.includes('SKÅL'), 'logotipo próprio');
-      assert.ok(!texts.some((t) => String(t).toUpperCase() === 'SKOL'), 'não usa o nome da marca real');
+      const texts = p.calls.filter((c) => c.op === 'text').map((c) => String(c.args[0]).toUpperCase());
+      assert.ok(!texts.includes('SKOL'), 'não usa o nome da marca real');
       assert.ok(p.calls.length > 100);
+    }
+  });
+
+  it('o logotipo fica exatamente no centro de cada mesa', () => {
+    for (const n of [2, 4, 6]) {
+      const L = layoutFor(n);
+      assert.equal(L.logos.length, L.tables.length);
+      L.tables.forEach((t, i) => {
+        assert.equal(L.logos[i]!.x, t.x + t.w / 2);
+        assert.equal(L.logos[i]!.y, t.y + t.h / 2);
+      });
+    }
+  });
+
+  it('uma garrafa por mesa e um copo só para cada jogador sentado', () => {
+    for (const n of [2, 3, 4, 5, 6]) {
+      const L = layoutFor(n);
+      assert.equal(L.bottles.length, L.tables.length);
+      assert.equal(usedSlots(n).length, n);
+      L.bottles.forEach((b, i) => {
+        const t = L.tables[i]!;
+        assert.ok(b.x > t.x && b.x < t.x + t.w && b.y > t.y && b.y < t.y + t.h, 'garrafa em cima da mesa');
+      });
+      for (const s of usedSlots(n)) {
+        assert.ok(L.tables.some((t) => s.mug.x > t.x && s.mug.x < t.x + t.w && s.mug.y > t.y && s.mug.y < t.y + t.h), 'copo em cima da mesa');
+      }
+      const p = new RecordingPainter();
+      drawTableBackdrop(p, n);
+      // a espuma (círculo creme) aparece uma vez por copo e uma por logotipo (a bolha)
+      const foam = p.calls.filter((c) => c.op === 'circle' && c.args[3] === 0xfff6dc).length;
+      assert.equal(foam, n + L.logos.length, 'um copo por jogador sentado');
     }
   });
 });

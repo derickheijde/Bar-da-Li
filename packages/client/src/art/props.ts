@@ -99,22 +99,32 @@ export function drawTable(p: Painter, x: number, y: number, w: number, h: number
   }
 }
 
-export function drawMug(p: Painter, x: number, y: number, s = 1): void {
-  p.rect(x + 3 * s, y + 3 * s, 16 * s, 22 * s, 0x000000, 0.25);
-  p.rrect(x - 1 * s, y - 1 * s, 18 * s, 24 * s, 3 * s, PAL.outline);
-  p.rect(x + 1 * s, y + 5 * s, 14 * s, 16 * s, PAL.glass);
-  p.rect(x + 1 * s, y + 1 * s, 14 * s, 5 * s, PAL.foam);
-  p.rect(x + 3 * s, y + 8 * s, 3 * s, 10 * s, 0xffe29a, 0.8);
+/** Caneca de chope vista de cima: aro de vidro, cerveja dourada, colarinho de espuma e alça. */
+export function drawMug(p: Painter, cx: number, cy: number, s = 1): void {
+  const r = 11 * s;
+  p.circle(cx + 3 * s, cy + 4 * s, r + 1 * s, 0x000000, 0.25); // sombra
+  p.rrect(cx + r - 2 * s, cy - 5 * s, 9 * s, 10 * s, 4 * s, PAL.outline); // alça
+  p.rrect(cx + r + 1 * s, cy - 2.5 * s, 4 * s, 5 * s, 2 * s, 0xf3e6c4);
+  p.circle(cx, cy, r + 1.5 * s, PAL.outline); // contorno
+  p.circle(cx, cy, r, 0xf3e6c4); // vidro
+  p.circle(cx, cy, r - 2.5 * s, PAL.glass); // cerveja
+  p.circle(cx, cy, r - 5 * s, PAL.foam); // espuma
+  p.circle(cx - 2 * s, cy - 2 * s, 1.6 * s, 0xffffff, 0.9);
 }
 
-export function drawBottle(p: Painter, x: number, y: number, s = 1): void {
-  p.rect(x + 3 * s, y + 3 * s, 12 * s, 30 * s, 0x000000, 0.25);
-  p.rrect(x - 1 * s, y + 8 * s, 14 * s, 26 * s, 3 * s, PAL.outline);
-  p.rect(x + 3 * s, y - 1 * s, 6 * s, 12 * s, PAL.outline);
-  p.rect(x + 4 * s, y + 0 * s, 4 * s, 10 * s, 0x8a4b1c);
-  p.rect(x + 1 * s, y + 10 * s, 10 * s, 22 * s, 0x8a4b1c);
-  p.rect(x + 1 * s, y + 18 * s, 10 * s, 8 * s, PAL.yellow);
-  p.circle(x + 6 * s, y + 22 * s, 2 * s, PAL.red);
+/** Garrafa litrão de pé, vista de cima: corpo redondo de vidro, ombro, gargalo e tampinha vermelha. */
+export function drawBottle(p: Painter, cx: number, cy: number, s = 1): void {
+  const r = 13 * s;
+  p.circle(cx + 4 * s, cy + 5 * s, r + 1 * s, 0x000000, 0.28); // sombra
+  p.circle(cx, cy, r + 1.5 * s, PAL.outline); // contorno
+  p.circle(cx, cy, r, 0x8a4b1c); // vidro marrom
+  p.circle(cx, cy, r - 3 * s, 0x6f3a14); // ombro da garrafa
+  p.circle(cx, cy, r - 4.5 * s, PAL.yellow, 0.9); // anel do rótulo, entrevisto
+  p.circle(cx, cy, 6.5 * s, PAL.outline); // gargalo
+  p.circle(cx, cy, 5.2 * s, PAL.red); // tampinha
+  p.circle(cx, cy, 3 * s, 0xb01c22);
+  p.circle(cx - 1.6 * s, cy - 1.8 * s, 1.3 * s, 0xffffff, 0.8); // brilho
+  p.circle(cx - 7 * s, cy - 7 * s, 1.8 * s, 0xffe29a, 0.7); // reflexo no vidro
 }
 
 /** Pilha de cartas fechadas (azul-escuro) desenhada direto no cenário. */
@@ -126,19 +136,27 @@ export function drawCardBackFlat(p: Painter, x: number, y: number, w: number, h:
 
 /**
  * Logotipo da mesa: referência bem-humorada a uma cerveja conhecida, mas com marca própria:
- * seta circular vermelha (sentido horário) e o nome "SKÅL" ("saúde", em sueco), de outra grafia.
+ * seta circular vermelha (sentido horário) com uma bolha de cerveja no centro.
+ * (cx, cy) é SEMPRE o centro do círculo; `r` é o raio do aro e `thick` a espessura máxima.
+ * Com `label`, escreve "SKÅL" ("saúde", em sueco) logo abaixo, sem mexer no centro do símbolo.
  */
-export function drawLogo(p: Painter, cx: number, cy: number, s = 1): void {
-  const r = 24 * s;
-  const w = 8 * s;
+export function drawLogo(
+  p: Painter,
+  cx: number,
+  cy: number,
+  r = 24,
+  thick = 8,
+  label?: { dy: number; size: number },
+): void {
+  const k = r / 24;
   const a0 = (-40 * Math.PI) / 180; // começa à direita, um pouco acima
   const a1 = (250 * Math.PI) / 180; // dá a volta quase completa, no sentido horário
-  const steps = 26;
+  const steps = 40;
   let prev: [number, number] | null = null;
   for (let i = 0; i <= steps; i++) {
     const a = a0 + ((a1 - a0) * i) / steps;
     const pt: [number, number] = [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-    if (prev) p.line(prev[0], prev[1], pt[0], pt[1], w * (0.55 + (0.45 * i) / steps), PAL.red);
+    if (prev) p.line(prev[0], prev[1], pt[0], pt[1], thick * (0.55 + (0.45 * i) / steps), PAL.red);
     prev = pt;
   }
   // ponta da seta, na direção da tangente (sentido horário)
@@ -148,39 +166,52 @@ export function drawLogo(p: Painter, cx: number, cy: number, s = 1): void {
   const ey = cy + r * Math.sin(a1);
   const nx = Math.cos(a1);
   const ny = Math.sin(a1);
+  const hw = thick * 1.6;
   p.poly(
     [
-      [ex + tx * 14 * s, ey + ty * 14 * s],
-      [ex + nx * 13 * s, ey + ny * 13 * s],
-      [ex - nx * 13 * s, ey - ny * 13 * s],
+      [ex + tx * thick * 1.8, ey + ty * thick * 1.8],
+      [ex + nx * hw, ey + ny * hw],
+      [ex - nx * hw, ey - ny * hw],
     ],
     PAL.red,
   );
-  p.circle(cx, cy, 6 * s, PAL.glass); // bolha de cerveja no centro
-  p.circle(cx, cy - 2 * s, 3 * s, PAL.foam);
-  p.text('SKÅL', cx, cy + 40 * s, { size: Math.round(17 * s), color: '#d2232a', bold: true, italic: true });
+  p.circle(cx, cy, 6 * k, PAL.glass); // bolha de cerveja no centro
+  p.circle(cx, cy - 2 * k, 3 * k, PAL.foam);
+  if (label) p.text('SKÅL', cx, cy + label.dy, { size: label.size, color: '#d2232a', bold: true, italic: true });
 }
 
-export function drawPlant(p: Painter, x: number, y: number, s = 1): void {
-  p.ellipse(x + 4 * s, y + 38 * s, 46 * s, 16 * s, 0x000000, 0.25);
-  p.rrect(x - 16 * s, y + 18 * s, 32 * s, 26 * s, 4 * s, 0x9a4f22);
-  p.rect(x - 16 * s, y + 18 * s, 32 * s, 5 * s, 0x7a3a15);
-  for (const [dx, dy, rot] of [
-    [-22, -6, -1],
-    [22, -6, 1],
-    [0, -26, 0],
-    [-12, -16, -0.5],
-    [12, -16, 0.5],
-  ] as const) {
+/** Vaso de planta visto de cima: vaso redondo e folhas em estrela. */
+export function drawPlant(p: Painter, cx: number, cy: number, s = 1): void {
+  p.circle(cx + 4 * s, cy + 5 * s, 24 * s, 0x000000, 0.25);
+  p.circle(cx, cy, 22 * s, 0x7a3a15);
+  p.circle(cx, cy, 19 * s, 0x9a4f22);
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const a = (i * 2 * Math.PI) / n + 0.3;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const px = -sa;
+    const py = ca;
+    const len = (i % 2 ? 30 : 38) * s;
     p.poly(
       [
-        [x, y + 18 * s],
-        [x + (dx - 10 + rot * 6) * s, y + (dy + 6) * s],
-        [x + dx * s, y + (dy - 18) * s],
-        [x + (dx + 10 + rot * 6) * s, y + (dy + 6) * s],
+        [cx, cy],
+        [cx + ca * len * 0.5 + px * 8 * s, cy + sa * len * 0.5 + py * 8 * s],
+        [cx + ca * len, cy + sa * len],
+        [cx + ca * len * 0.5 - px * 8 * s, cy + sa * len * 0.5 - py * 8 * s],
       ],
-      PAL.green,
+      i % 2 ? PAL.green : PAL.greenDark,
     );
-    p.line(x, y + 18 * s, x + dx * s, y + (dy - 10) * s, 2 * s, PAL.greenDark);
+    p.line(cx, cy, cx + ca * len * 0.9, cy + sa * len * 0.9, 1.5 * s, PAL.greenDark);
   }
+  p.circle(cx, cy, 4 * s, PAL.greenDark);
+}
+
+/** Banqueta redonda vista de cima. */
+export function drawStool(p: Painter, cx: number, cy: number, r = 15): void {
+  p.circle(cx + 3, cy + 4, r + 1, 0x000000, 0.28);
+  p.circle(cx, cy, r + 2, PAL.brownDark);
+  p.circle(cx, cy, r, 0x8a4a22);
+  p.circle(cx, cy, r - 4, 0xa85d2c);
+  p.circle(cx - 3, cy - 3, 3, 0xc98450, 0.8);
 }
