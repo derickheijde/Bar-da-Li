@@ -3,7 +3,10 @@
  * Somente sintaxe "apagável" (sem enums): o Node executa este arquivo direto.
  */
 
-export const GAME_NAME = 'Boteco Cards';
+/** Nome do jogo (aparece nas telas do jogo). */
+export const GAME_NAME = 'UNO — Regras do Bar';
+/** Nome do lugar: o salão do bar, de onde se escolhe o jogo (futuro hub de jogos). */
+export const HUB_NAME = 'Bar da Li';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;

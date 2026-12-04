@@ -3,6 +3,7 @@ import {
   COLORS,
   COLOR_LABELS,
   GAME_NAME,
+  HUB_NAME,
   NICKNAME_MAX_LENGTH,
   REMOVE_AFTER_MS,
   ROOM_CODE_LENGTH,
@@ -30,6 +31,8 @@ import {
   toggleCard,
 } from './selection.ts';
 import type { SelectionPreview, SelectionState } from './selection.ts';
+import { GAMES } from './hub/games.ts';
+import { HubController } from './hub/index.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import './style.css';
@@ -59,13 +62,28 @@ const state = {
   copied: false,
   /** Lista com todas as cartas já jogadas (aberta ao tocar no descarte). */
   showHistory: false,
+  /** Tela inicial: o salão do bar ('hub') ou a entrada do jogo escolhido ('game'). Link de convite vai direto ao jogo. */
+  screen: 'hub' as 'hub' | 'game',
+  /** Mesa do salão em que a pessoa tocou (abre a lista de jogos). */
+  pickTable: null as number | null,
 };
 
 /** Código vindo do link de convite (?sala=ABCDE). */
 const inviteCode = normalizeRoomCode(new URLSearchParams(location.search).get('sala'));
-if (inviteCode) state.code = inviteCode;
+if (inviteCode) {
+  state.code = inviteCode;
+  state.screen = 'game';
+}
 
 const root = document.getElementById('app')!;
+
+/** Salão do bar (Phaser): tocar numa mesa abre a escolha de jogo. */
+const hub = new HubController({
+  onTable: (id) => {
+    state.pickTable = id;
+    render();
+  },
+});
 
 /** Mesa gráfica (Phaser): criada uma vez; tocar no monte compra, tocar no descarte abre o histórico. */
 const table = new TableController({
@@ -119,6 +137,8 @@ function leaveToHome(notice: string | null): void {
   state.selection = emptySelection();
   state.deadlines = {};
   state.code = '';
+  state.screen = 'hub';
+  state.pickTable = null;
   state.notice = notice;
   state.copied = false;
   setUrlForRoom(null);
@@ -262,13 +282,81 @@ async function copyInvite(): Promise<void> {
 
 // ---------------------------------------------------------------- telas
 
-function brand(): HTMLElement {
+function brand(title: string = GAME_NAME, tagline = 'Cartas, cerveja gelada e a velha rivalidade da mesa.'): HTMLElement {
   return h(
     'header',
     { class: 'brand' },
     h('div', { class: 'brand-mug', 'aria-hidden': 'true' }, '🍺'),
-    h('h1', {}, GAME_NAME),
-    h('p', { class: 'tagline' }, 'Cartas, cerveja gelada e a velha rivalidade da mesa.'),
+    h('h1', {}, title),
+    h('p', { class: 'tagline' }, tagline),
+  );
+}
+
+/** Tela inicial: o salão do bar. Tocar numa mesa abre a lista de jogos. */
+function hubScreen(): HTMLElement {
+  const wrap = h('div', { class: 'hub-wrap' });
+  hub.mount(wrap);
+  hub.start();
+  const pick = (id: number) => () => {
+    state.pickTable = id;
+    render();
+  };
+  return h(
+    'main',
+    { class: 'screen hub-screen' },
+    brand(HUB_NAME, 'Escolha uma mesa e sente para jogar.'),
+    banner(),
+    wrap,
+    // Botões das mesas: sempre presentes para teclado/leitor de tela (visíveis só se o desenho não carregar).
+    h(
+      'nav',
+      { class: hub.unavailable ? 'table-buttons' : 'sr-only', 'aria-label': 'Mesas do salão' },
+      ...[1, 2, 3, 4, 5].map((id) => h('button', { type: 'button', class: 'secondary', onClick: pick(id) }, `Mesa ${id}`)),
+    ),
+    state.pickTable !== null && gamePicker(state.pickTable),
+  );
+}
+
+/** Lista de jogos da mesa escolhida. Cada jogo aparece com seu ícone. */
+function gamePicker(tableId: number): HTMLElement {
+  const close = () => {
+    state.pickTable = null;
+    render();
+  };
+  return h(
+    'div',
+    { class: 'modal-back', onClick: close },
+    h(
+      'div',
+      { class: 'modal', role: 'dialog', 'aria-label': `Mesa ${tableId}: escolha o jogo`, onClick: (e: Event) => e.stopPropagation() },
+      h('h3', {}, `Mesa ${tableId}`),
+      h('p', { class: 'muted small' }, 'Qual jogo vai rolar?'),
+      h(
+        'ul',
+        { class: 'game-list' },
+        ...GAMES.map((g) =>
+          h(
+            'li',
+            {},
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'game-option',
+                onClick: () => {
+                  state.pickTable = null;
+                  state.screen = 'game';
+                  render();
+                },
+              },
+              h('span', { class: 'game-icon', 'aria-hidden': 'true' }, g.icon),
+              h('span', { class: 'game-text' }, h('strong', {}, g.name), h('small', {}, g.description)),
+            ),
+          ),
+        ),
+      ),
+      h('button', { type: 'button', class: 'secondary', onClick: close }, 'Voltar ao salão'),
+    ),
   );
 }
 
@@ -350,6 +438,19 @@ function homeScreen(): HTMLElement {
           onClick: () => void createRoom(),
         },
         'Criar sala',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'link-btn',
+          onClick: () => {
+            state.screen = 'hub';
+            state.error = null;
+            render();
+          },
+        },
+        '← Voltar ao salão do bar',
       ),
     ),
   );
@@ -855,7 +956,7 @@ function historyModal(game: GameView): HTMLElement {
 }
 
 function loadingScreen(): HTMLElement {
-  return h('main', { class: 'screen' }, brand(), h('p', { class: 'center muted' }, 'Conectando ao boteco…'));
+  return h('main', { class: 'screen' }, brand(HUB_NAME, 'Abrindo as portas…'), h('p', { class: 'center muted' }, 'Conectando ao bar…'));
 }
 
 function render(): void {
@@ -868,11 +969,16 @@ function render(): void {
       ? h('div', { class: 'conn-banner', role: 'status' }, 'Sem conexão. Tentando reconectar…')
       : null;
 
+  const inHub = state.ready && !state.room && state.screen === 'hub';
+  if (!inHub) hub.stop();
+
   const screen = !state.ready
     ? loadingScreen()
     : state.room
       ? roomScreen(state.room)
-      : homeScreen();
+      : inHub
+        ? hubScreen()
+        : homeScreen();
 
   root.replaceChildren(...[connBanner, screen].filter((n): n is HTMLElement => n !== null));
 

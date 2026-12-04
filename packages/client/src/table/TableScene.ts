@@ -1,18 +1,10 @@
 import Phaser from 'phaser';
 import type { Card, GameView } from '@boteco/shared';
 import { COLOR_LABELS } from '@boteco/shared';
+import { PhaserPainter } from '../art/phaserPainter.ts';
+import { drawTableBackdrop } from '../art/tableArt.ts';
 import type { TableCue } from './cues.ts';
-import {
-  CENTER,
-  DISCARD_PILE,
-  DRAW_PILE,
-  TABLE_H,
-  TABLE_W,
-  fanOffset,
-  miniCardCount,
-  seatOf,
-  seatPositions,
-} from './layout.ts';
+import { TABLE_H, TABLE_W, fanOffset, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
 import type { Seat } from './layout.ts';
 import { CARD_COLORS, cardSymbol, describeCue } from './symbols.ts';
 
@@ -34,16 +26,18 @@ export interface TableHandle {
 }
 
 const FLIGHT_MS = 340;
-const CARD_W = 52;
-const CARD_H = 76;
+const CARD_W = 42;
+const CARD_H = 60;
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 class TableScene extends Phaser.Scene {
   private callbacks: TableCallbacks;
   private view: GameView | null = null;
   private seatInfo: TableSeatInfo[] = [];
+  private bg!: Phaser.GameObjects.Container;
   private dyn!: Phaser.GameObjects.Container;
   private fx!: Phaser.GameObjects.Container;
+  private backdropMode: string | null = null;
   /** Enquanto uma carta voa até o descarte, o topo antigo continua visível. */
   private holdTop: Card | null = null;
   private ready = false;
@@ -55,7 +49,7 @@ class TableScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.drawBackground();
+    this.bg = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
     this.ready = true;
@@ -66,49 +60,6 @@ class TableScene extends Phaser.Scene {
   run(job: () => void): void {
     if (this.ready) job();
     else this.queued.push(job);
-  }
-
-  // ------------------------------------------------------------------ cenário fixo
-
-  private drawBackground(): void {
-    const g = this.add.graphics();
-    g.fillStyle(0x0f2c3a, 1);
-    g.fillRect(0, 0, TABLE_W, TABLE_H);
-    g.lineStyle(1, 0xffffff, 0.04);
-    for (let x = 0; x <= TABLE_W; x += 40) g.lineBetween(x, 0, x, TABLE_H);
-    for (let y = 0; y <= TABLE_H; y += 40) g.lineBetween(0, y, TABLE_W, y);
-
-    // Mesa de madeira
-    const rx = TABLE_W / 2 - 40;
-    const ry = TABLE_H / 2 - 45;
-    g.fillStyle(0x000000, 0.25);
-    g.fillEllipse(CENTER.x + 4, CENTER.y + 10, rx * 2, ry * 2);
-    g.fillStyle(0x6b3f1d, 1);
-    g.fillEllipse(CENTER.x, CENTER.y, rx * 2, ry * 2);
-    g.lineStyle(3, 0x8a5a2b, 1);
-    g.strokeEllipse(CENTER.x, CENTER.y, rx * 2 - 6, ry * 2 - 6);
-
-    // Toalha xadrez vermelha e branca, recortada na elipse interna
-    const maskShape = this.make.graphics({ x: 0, y: 0 }, false);
-    maskShape.fillStyle(0xffffff, 1);
-    maskShape.fillEllipse(CENTER.x, CENTER.y, (rx - 16) * 2, (ry - 16) * 2);
-    const cloth = this.add.graphics();
-    const size = 24;
-    for (let x = 0; x < TABLE_W; x += size) {
-      for (let y = 0; y < TABLE_H; y += size) {
-        const odd = (x / size + y / size) % 2 === 0;
-        cloth.fillStyle(odd ? 0xb3262e : 0xf3e6d0, 1);
-        cloth.fillRect(x, y, size, size);
-      }
-    }
-    cloth.setMask(maskShape.createGeometryMask());
-    const shade = this.add.graphics();
-    shade.fillStyle(0x000000, 0.28);
-    shade.fillEllipse(CENTER.x, CENTER.y, (rx - 16) * 2, (ry - 16) * 2);
-
-    // Decoração do boteco
-    this.add.text(26, TABLE_H - 36, '🍺 BOTECO', { fontFamily: FONT, fontSize: '18px', color: '#ffd37a', fontStyle: 'bold' }).setAlpha(0.45);
-    this.add.text(TABLE_W - 110, TABLE_H - 36, '🥃 🍢', { fontFamily: FONT, fontSize: '18px' }).setAlpha(0.5);
   }
 
   // ------------------------------------------------------------------ entrada de dados
@@ -134,17 +85,27 @@ class TableScene extends Phaser.Scene {
     });
   }
 
-  // ------------------------------------------------------------------ desenho dinâmico
+  // ------------------------------------------------------------------ desenho
+
+  /** Piso, mesa(s) e cadeiras: só são redesenhados quando muda o modo (1 mesa ↔ 2 mesas). */
+  private ensureBackdrop(playerCount: number): void {
+    const mode = layoutFor(playerCount).mode;
+    if (this.backdropMode === mode) return;
+    this.backdropMode = mode;
+    this.bg.removeAll(true);
+    drawTableBackdrop(new PhaserPainter(this, this.bg), playerCount);
+  }
 
   private redraw(): void {
     const view = this.view;
     if (!view) return;
+    this.ensureBackdrop(view.players.length);
     this.dyn.removeAll(true);
     const seats = seatPositions(view.players.map((p) => p.id), view.you);
 
     for (const s of seats) this.drawSeat(s, view);
     this.drawPiles(view);
-    this.drawCenterInfo(view);
+    this.drawHud(view);
   }
 
   private drawSeat(seat: Seat, view: GameView): void {
@@ -154,71 +115,86 @@ class TableScene extends Phaser.Scene {
     const current = view.phase === 'playing' && view.currentPlayerId === seat.playerId;
     const hasWindow = view.unoWindows.some((w) => w.playerId === seat.playerId);
     const offline = info ? !info.connected : false;
+    const { x, y } = seat.chair;
 
+    // Quem está sentado: um "boneco" (avatar) em cima da cadeira; anel dourado na vez dele.
     const g = this.add.graphics();
     if (current) {
-      g.fillStyle(0xffc23d, 0.25);
-      g.fillCircle(seat.x, seat.y, 40);
+      g.fillStyle(0xffc23d, 0.35);
+      g.fillCircle(x, y, 40);
       g.lineStyle(4, 0xffc23d, 1);
-      g.strokeCircle(seat.x, seat.y, 31);
+      g.strokeCircle(x, y, 32);
     }
     g.fillStyle(0x2b1a0c, 1);
-    g.fillCircle(seat.x, seat.y, 28);
-    g.lineStyle(2, seat.isYou ? 0x7be08f : 0xf5d9a8, 1);
-    g.strokeCircle(seat.x, seat.y, 28);
+    g.fillCircle(x, y, 26);
+    g.lineStyle(3, seat.isYou ? 0x7be08f : 0xf5d9a8, 1);
+    g.strokeCircle(x, y, 26);
     this.dyn.add(g);
+    this.dyn.add(
+      this.add
+        .text(x, y, info?.avatar ?? '🙂', { fontFamily: FONT, fontSize: '26px' })
+        .setOrigin(0.5)
+        .setAlpha(offline ? 0.4 : 1),
+    );
 
-    const avatar = this.add
-      .text(seat.x, seat.y, info?.avatar ?? '🙂', { fontFamily: FONT, fontSize: '28px' })
-      .setOrigin(0.5)
-      .setAlpha(offline ? 0.4 : 1);
-    this.dyn.add(avatar);
+    const label = `${shorten(info?.name ?? 'Jogador')}${seat.isYou ? ' (você)' : ''}${offline ? ' · off' : ''}`;
+    this.dyn.add(
+      this.add
+        .text(seat.label.x, seat.label.y, label, {
+          fontFamily: FONT,
+          fontSize: '15px',
+          color: current ? '#ffd37a' : '#ffffff',
+          fontStyle: current ? 'bold' : 'normal',
+          stroke: '#2a1608',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5),
+    );
 
-    const label = `${info?.name ?? 'Jogador'}${seat.isYou ? ' (você)' : ''}${offline ? ' · off' : ''}`;
-    const name = this.add
-      .text(seat.x, seat.y + 42, label, {
-        fontFamily: FONT,
-        fontSize: '14px',
-        color: current ? '#ffd37a' : '#ffffff',
-        fontStyle: current ? 'bold' : 'normal',
-        stroke: '#000000',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5);
-    this.dyn.add(name);
-
-    // Mão fechada (leque de miniaturas) e selo com o número exato. Você vê a sua mão embaixo, em HTML.
+    // Cartas fechadas em cima da mesa, diante de cada adversário (a sua mão fica logo abaixo da mesa).
     if (!seat.isYou) {
       const count = miniCardCount(player.handCount);
+      const vertical = seat.side === 'left' || seat.side === 'right';
       for (let i = 0; i < count; i++) {
         const mini = this.cardBack(26, 38);
-        mini.setPosition(seat.x + fanOffset(i, count, 11), seat.y - 52);
-        mini.setAngle(fanOffset(i, count, 6));
+        const off = fanOffset(i, count, 11);
+        mini.setPosition(seat.hand.x + (vertical ? 0 : off), seat.hand.y + (vertical ? off : 0));
+        mini.setAngle(vertical ? 90 : 0);
         this.dyn.add(mini);
       }
     }
-    const badgeX = seat.x + 30;
-    const badgeY = seat.y - 22;
+
+    // Selo com o número exato de cartas (vermelho quando há janela de UNO aberta).
+    const bx = x + 28;
+    const by = y - 22;
     const badge = this.add.graphics();
-    badge.fillStyle(hasWindow ? 0xd6281f : 0x000000, 0.85);
-    badge.fillCircle(badgeX, badgeY, 13);
+    badge.fillStyle(hasWindow ? 0xd6281f : 0x000000, 0.9);
+    badge.fillCircle(bx, by, 13);
+    badge.lineStyle(2, 0xffffff, 0.9);
+    badge.strokeCircle(bx, by, 13);
     this.dyn.add(badge);
     this.dyn.add(
       this.add
-        .text(badgeX, badgeY, String(player.handCount), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
+        .text(bx, by, String(player.handCount), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
         .setOrigin(0.5),
     );
     if (player.handCount === 1) {
       this.dyn.add(
         this.add
-          .text(seat.x, seat.y + 58, 'UNO!', { fontFamily: FONT, fontSize: '13px', color: '#ffd37a', fontStyle: 'bold', stroke: '#000', strokeThickness: 3 })
+          .text(seat.label.x, seat.label.y + 18, 'UNO!', {
+            fontFamily: FONT, fontSize: '13px', color: '#ffd37a', fontStyle: 'bold', stroke: '#2a1608', strokeThickness: 3,
+          })
           .setOrigin(0.5),
       );
     }
   }
 
   private drawPiles(view: GameView): void {
-    // Monte de compra: três cartas empilhadas + contagem; clicável quando dá para comprar.
+    const layout = layoutFor(view.players.length);
+    const DRAW_PILE = layout.deck;
+    const DISCARD_PILE = layout.discard;
+
+    // Monte de compra: cartas empilhadas; clicável quando dá para comprar.
     for (let i = 2; i >= 0; i--) {
       const back = this.cardBack(CARD_W, CARD_H);
       back.setPosition(DRAW_PILE.x - i * 2, DRAW_PILE.y - i * 2);
@@ -226,8 +202,8 @@ class TableScene extends Phaser.Scene {
     }
     this.dyn.add(
       this.add
-        .text(DRAW_PILE.x, DRAW_PILE.y + CARD_H / 2 + 14, `${view.drawPileCount} no monte`, {
-          fontFamily: FONT, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3,
+        .text(DRAW_PILE.x, DRAW_PILE.y + CARD_H / 2 + 14, `${view.drawPileCount}`, {
+          fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold', stroke: '#2a1608', strokeThickness: 4,
         })
         .setOrigin(0.5),
     );
@@ -249,8 +225,8 @@ class TableScene extends Phaser.Scene {
     this.dyn.add(face);
     this.dyn.add(
       this.add
-        .text(DISCARD_PILE.x, DISCARD_PILE.y + CARD_H / 2 + 14, `${view.discardHistory.length} jogadas · toque`, {
-          fontFamily: FONT, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3,
+        .text(DISCARD_PILE.x, DISCARD_PILE.y + CARD_H / 2 + 14, `${view.discardHistory.length} 🔍`, {
+          fontFamily: FONT, fontSize: '14px', color: '#ffffff', stroke: '#2a1608', strokeThickness: 4,
         })
         .setOrigin(0.5),
     );
@@ -264,7 +240,9 @@ class TableScene extends Phaser.Scene {
       const by = DRAW_PILE.y - CARD_H / 2 - 22;
       const bg = this.add.graphics();
       bg.fillStyle(0xd6281f, 1);
-      bg.fillRoundedRect(bx - 34, by - 14, 68, 28, 14);
+      bg.fillRoundedRect(bx - 32, by - 14, 64, 28, 14);
+      bg.lineStyle(2, 0xffffff, 1);
+      bg.strokeRoundedRect(bx - 32, by - 14, 64, 28, 14);
       this.dyn.add(bg);
       this.dyn.add(
         this.add.text(bx, by, `+${view.pending.total}`, { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
@@ -272,30 +250,34 @@ class TableScene extends Phaser.Scene {
     }
   }
 
-  private drawCenterInfo(view: GameView): void {
-    const y = CENTER.y + 92;
+  /** Sentido, cor ativa e fim de jogo: num cantinho, para não atrapalhar a mesa. */
+  private drawHud(view: GameView): void {
+    const bg = this.add.graphics();
+    bg.fillStyle(0x2a1608, 0.78);
+    bg.fillRoundedRect(10, 10, 168, 34, 10);
+    bg.fillStyle(CARD_COLORS[view.activeColor], 1);
+    bg.fillCircle(30, 27, 9);
+    bg.lineStyle(2, 0xffffff, 1);
+    bg.strokeCircle(30, 27, 9);
+    this.dyn.add(bg);
     this.dyn.add(
       this.add
-        .text(CENTER.x, y, view.direction === 1 ? '↻' : '↺', { fontFamily: FONT, fontSize: '40px', color: '#ffd37a' })
-        .setOrigin(0.5)
-        .setAlpha(0.85),
-    );
-    this.dyn.add(
-      this.add
-        .text(CENTER.x, y + 30, `cor: ${COLOR_LABELS[view.activeColor]}`, {
-          fontFamily: FONT, fontSize: '13px', color: '#ffffff', stroke: '#000', strokeThickness: 3,
+        .text(48, 27, `${view.direction === 1 ? '↻' : '↺'}  ${COLOR_LABELS[view.activeColor]}`, {
+          fontFamily: FONT, fontSize: '16px', color: '#ffd37a', fontStyle: 'bold',
         })
-        .setOrigin(0.5),
+        .setOrigin(0, 0.5),
     );
     if (view.phase === 'finished' && view.winnerId) {
       const winner = this.seatInfo.find((s) => s.id === view.winnerId)?.name ?? 'Alguém';
-      const bg = this.add.graphics();
-      bg.fillStyle(0x000000, 0.7);
-      bg.fillRoundedRect(CENTER.x - 170, CENTER.y - 50, 340, 100, 18);
-      this.dyn.add(bg);
+      const bw = this.add.graphics();
+      bw.fillStyle(0x000000, 0.75);
+      bw.fillRoundedRect(TABLE_W / 2 - 190, TABLE_H / 2 - 55, 380, 110, 18);
+      this.dyn.add(bw);
       this.dyn.add(
         this.add
-          .text(CENTER.x, CENTER.y, `🏆 ${winner} venceu!`, { fontFamily: FONT, fontSize: '30px', color: '#ffd37a', fontStyle: 'bold' })
+          .text(TABLE_W / 2, TABLE_H / 2, `🏆 ${shorten(winner, 16)} venceu!`, {
+            fontFamily: FONT, fontSize: '30px', color: '#ffd37a', fontStyle: 'bold',
+          })
           .setOrigin(0.5),
       );
     }
@@ -348,15 +330,16 @@ class TableScene extends Phaser.Scene {
   private animate(cue: TableCue, seats: Seat[], names: Map<string, string>): void {
     switch (cue.type) {
       case 'play': {
-        const from = seatOf(seats, cue.playerId);
+        const layout = layoutFor(seats.length);
+        const from = seatOf(seats, cue.playerId, layout.deck);
         cue.cards.slice(0, 4).forEach((card, i) => {
           const obj = this.cardFace(card, CARD_W, CARD_H);
           obj.setPosition(from.x, from.y).setScale(0.5).setAlpha(0.2);
           this.fx.add(obj);
           this.tweens.add({
             targets: obj,
-            x: DISCARD_PILE.x + i * 4,
-            y: DISCARD_PILE.y - i * 2,
+            x: layout.discard.x + i * 4,
+            y: layout.discard.y - i * 2,
             scale: 1,
             alpha: 1,
             angle: (i % 2 === 0 ? 1 : -1) * 8,
@@ -370,10 +353,11 @@ class TableScene extends Phaser.Scene {
         break;
       }
       case 'draw': {
-        const to = seatOf(seats, cue.playerId);
+        const layout = layoutFor(seats.length);
+        const to = seatOf(seats, cue.playerId, layout.deck);
         for (let i = 0; i < Math.min(cue.count, 4); i++) {
           const obj = this.cardBack(CARD_W * 0.6, CARD_H * 0.6);
-          obj.setPosition(DRAW_PILE.x, DRAW_PILE.y);
+          obj.setPosition(layout.deck.x, layout.deck.y);
           this.fx.add(obj);
           this.tweens.add({
             targets: obj,
@@ -403,7 +387,7 @@ class TableScene extends Phaser.Scene {
   /** Balão de fala que some sozinho. */
   private balloon(playerId: string, seats: Seat[], names: Map<string, string>, message: string, prefix = '', loud = false): void {
     if (!message) return;
-    const at = seatOf(seats, playerId);
+    const at = seatOf(seats, playerId, { x: TABLE_W / 2, y: TABLE_H / 2 });
     const who = names.get(playerId) ?? '';
     const text = this.add
       .text(0, 0, `${who ? `${who} ` : ''}${prefix}${message}`, {
@@ -420,7 +404,7 @@ class TableScene extends Phaser.Scene {
     bg.fillRoundedRect(-w / 2, -h / 2, w, h, 12);
     // Perto das bordas, o balão fica para dentro da mesa.
     const x = Math.max(w / 2 + 6, Math.min(TABLE_W - w / 2 - 6, at.x));
-    const y = at.y > CENTER.y ? at.y - 90 : at.y + 78;
+    const y = at.y > TABLE_H / 2 ? at.y - 46 : at.y + 46;
     const box = this.add.container(x, y, [bg, text]);
     this.fx.add(box);
     this.tweens.add({
@@ -452,4 +436,9 @@ export function createTable(host: HTMLElement, callbacks: TableCallbacks): Table
     apply: (view, seatInfo, cues) => scene.apply(view, seatInfo, cues),
     destroy: () => game.destroy(true),
   };
+}
+
+/** Nomes muito compridos são cortados para caber no desenho. */
+function shorten(name: string, max = 12): string {
+  return name.length > max ? `${name.slice(0, max - 1)}…` : name;
 }

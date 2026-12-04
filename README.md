@@ -1,4 +1,4 @@
-# Boteco Cards
+# Bar da Li · UNO — Regras do Bar
 
 Jogo de cartas multiplayer (variante de UNO com regras da casa) para jogar no navegador, sem instalar nada.
 Tema: boteco brasileiro. Servidor autoritativo: o cliente só mostra a interface e envia ações.
@@ -31,11 +31,18 @@ npm run typecheck      # checagem de tipos de todos os pacotes
 Para testar com mais de um jogador na mesma máquina, use janelas/navegadores diferentes (ex.: janela anônima):
 a identidade de sessão fica em `localStorage`, então duas abas do mesmo navegador contam como a mesma pessoa.
 
+## Salão do bar e mesas (v4.1)
+
+A tela inicial é o **Salão do Bar** (5 mesas). Tocar numa mesa mostra os jogos disponíveis (por enquanto, **UNO — Regras do Bar**);
+ao escolher, aparecem apelido e código da sala. A mesa de jogo muda conforme o número de jogadores: **uma mesa para 2 a 4**
+e **duas mesas juntas para 5 e 6**, com o logotipo "SKÅL" (referência, com marca própria). Arte desenhada por código
+(`packages/client/src/art/`), sem arquivos de imagem. Veja `docs/REGRAS-DECIDIDAS.md` (v4.1).
+
 ## Mesa gráfica (Etapa 4)
 
-- **Phaser 3** desenha a mesa do boteco: madeira com toalha xadrez, jogadores em volta (você embaixo, os outros no sentido horário),
-  leque de cartas fechadas de cada adversário com o número exato, anel dourado no jogador da vez, monte de compra, descarte
-  com anel na cor ativa, seta de sentido, selo "+N" da compra acumulada e faixa de vitória.
+- **Phaser 3** desenha o salão e a mesa: piso xadrez, mesa(s) amarela(s) de plástico, cadeiras, copos e garrafa; jogadores sentados
+  (avatar na cadeira, anel dourado na vez dele), cartas fechadas de cada adversário em cima da mesa com o número exato,
+  monte de compra, descarte com anel na cor ativa, selo "+N" da compra acumulada e faixa de vitória.
 - **Animações:** cartas voam do jogador até o descarte (várias cartas voam em sequência), cartas voam do monte até quem comprou,
   e balões curtos ("Ana jogou 2 cartas!", "Bia comprou 2 😬", "UNO!", "passou a vez").
 - **Sons** sintetizados na hora (Web Audio): nenhum arquivo, nenhum direito autoral. Botão 🔊/🔇 na tela (a escolha fica salva).

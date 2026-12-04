@@ -472,7 +472,7 @@ const sweeper = setInterval(() => {
 sweeper.unref();
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Boteco Cards no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
+  console.log(`Bar da Li (UNO — Regras do Bar) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
 });
 
 function shutdown(): void {

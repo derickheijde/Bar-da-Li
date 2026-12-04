@@ -35,7 +35,7 @@ Qualquer mudança aqui precisa de confirmação do dono do projeto.
 
 ## E. Nome
 
-"UNO" é marca registrada: o nome público do projeto é **Boteco Cards** (constante `GAME_NAME` em `packages/shared`). Arte e sons serão originais ou CC0.
+O lugar se chama **Bar da Li** (`HUB_NAME`) e o jogo, **UNO — Regras do Bar** (`GAME_NAME`, em `packages/shared`). Observação: "UNO" é marca registrada; o nome foi mantido por escolha do autor (uso entre amigos). Para uso comercial/público amplo, convém trocar (basta editar `GAME_NAME`). Arte e sons são originais.
 
 ## Decisões de implementação (não estavam na especificação)
 
@@ -104,6 +104,14 @@ Escolhas feitas para destravar o motor. **Digam se alguma deve mudar.**
 - Os balões e animações vêm da diferença entre duas visões consecutivas; um jogador nunca vê cartas de outro.
 - Alguém que acabou de jogar uma carta mostra o aviso "jogou N carta(s)" também como balão sobre o jogador.
 - O histórico de jogadas continua sendo aberto tocando no descarte.
+
+## v4.1: salão do bar, mesas e nomes (sem mudança de regra)
+- **Tela inicial = Salão do Bar** (futuro hub de jogos). Tocar numa das 5 mesas abre a lista de jogos (hoje só **UNO — Regras do Bar**, com ícone; novos jogos entram em `packages/client/src/hub/games.ts`). Só depois de escolher o jogo aparecem apelido e código da sala. Link de convite (`?sala=`) vai direto para a entrada do jogo. Sair da sala volta ao salão.
+- **Mesa de jogo, 2 a 4 jogadores:** uma mesa amarela com até 4 cadeiras; você embaixo e os demais em sentido horário (baixo → esquerda → cima → direita). 2 jogadores ficam frente a frente; 3 ficam você embaixo e os outros nas duas pontas.
+- **Mesa de jogo, 5 e 6 jogadores:** duas mesas juntas com 6 cadeiras (2 em cima, 2 embaixo, 1 em cada ponta). Você senta embaixo à esquerda; ordem horária: esquerda, cima-esquerda, cima-direita, direita, embaixo-direita. Com 5, a cadeira de baixo à direita fica vazia.
+- **Mãos:** as cartas fechadas de cada adversário ficam em cima da mesa, diante da cadeira dele, com selo do número exato; a **sua mão fica em HTML logo abaixo da mesa** (para seleção, combinações e acessibilidade).
+- **Logotipo das mesas:** referência bem-humorada, com marca própria ("SKÅL", seta circular vermelha e bolha de cerveja), para não usar a marca real.
+- Baralho: o seu pedido dizia "4 a 6 jogadores = 2 baralhos"; seguimos 2–4 = 1 baralho e 5–6 = 2 (4 jogadores ficam com 1).
 
 ## Parâmetros ajustáveis
 

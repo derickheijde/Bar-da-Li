@@ -1,4 +1,4 @@
-# Como publicar o Boteco Cards (Etapa 6)
+# Como publicar o Bar da Li / UNO — Regras do Bar (Etapa 6)
 
 O jogo é **um único programa Node** que serve o site e o multiplayer juntos. Basta hospedar um serviço web.
 Importante: as salas ficam **na memória** do servidor, então use **uma única instância** (não escale para várias).
@@ -72,4 +72,4 @@ Nenhum segredo precisa ser configurado: não há banco de dados, chaves nem cont
 
 - Salas na memória: reinício = salas perdidas (planos gratuitos também hibernam).
 - Uma instância só; sem espectadores; sem contas de usuário.
-- Nome público do jogo: **Boteco Cards** (o nome "UNO" é marca registrada; evite usá-lo no site/domínio).
+- Nomes: o lugar é **Bar da Li** e o jogo **UNO — Regras do Bar**. "UNO" é marca registrada: tudo bem entre amigos, mas evite divulgação comercial ampla com esse nome (basta editar `GAME_NAME`).
