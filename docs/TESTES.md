@@ -5,6 +5,7 @@
 |---|---|
 | engine | Regras (todas as cartas, combinações, compra acumulada, inversor, bloqueio, UNO por "quem aperta primeiro", vitória pendente, quem começa), baralho de 108 cartas e simulações de partidas completas com 2 a 6 jogadores |
 | server | Salas, sessões por token, reconexão, remoção de desconectado, relógio do UNO |
+| engine (Presidente) | Baralho com coringas, conjuntos, "só valor MAIOR", ninguém passa automaticamente (passar sempre é clique do jogador), cargos/pontos de 2 a 6 jogadores, fim aos 11 pontos, troca de cartas, jogadores que saem e 125 jogos completos simulados sem travar |
 | client | Seleção/preview de jogadas, posições da mesa (2–6 jogadores), sinais de animação/som |
 | server (integração) | **Partidas reais por Socket.IO** com 2, 3, 4, 5 e 6 jogadores até o fim; confere que ninguém recebe token/mão alheia, que mãos + monte + descarte = total do baralho, reconexão no meio da partida e recusa de token inválido/jogada fora da vez |
 
@@ -27,3 +28,13 @@ Use janelas anônimas/navegadores diferentes (a sessão fica no `localStorage`).
 12. Fim de partida: "Jogar novamente" (começa quem ganhou) e sair da sala.
 13. Monte vazio: o descarte é reembaralhado e a partida segue.
 14. Celular: a mesa cabe na tela e os botões são tocáveis.
+
+## Presidente (roteiro manual extra)
+1. Salão → mesa → **Presidente — Regras do Bar** → criar sala; convidados entram pelo link.
+2. 11 cartas para cada; só quem abre vê "Sua vez!"; quem abre não consegue passar.
+3. Coringa sozinho é recusado com o motivo; coringa + carta vira par; jogar igual ao da mesa é recusado.
+4. Mesmo sem carta para cobrir, o jogador precisa clicar em Passar (o jogo nunca passa sozinho, para permitir blefe).
+5. Fim da partida: placar com cargos e pontos; o anfitrião aperta "Próxima partida".
+6. Troca: primeiro o Cu (e o Vice-cu) escolhem as cartas a entregar: o "OK" só habilita com as MAIS FORTES (tente uma fraca ou um coringa: bloqueia com motivo). Quem entregou vê o que deu. Depois o Presidente (e o Vice-presidente) devolvem cartas à vontade ("Devolver cartas").
+7. Jogar um 2 (ou um conjunto de 2): a rodada acaba na hora e quem jogou abre a próxima.
+8. Chegar a 11 pontos: aparece o vencedor; "Jogar novamente" volta ao lobby.

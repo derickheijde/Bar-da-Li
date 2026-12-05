@@ -1,7 +1,7 @@
 # Render Blueprint: cria o serviço web a partir deste arquivo ("New > Blueprint").
 services:
   - type: web
-    name: Bar da Li
+    name: boteco-cards
     runtime: node
     plan: free
     buildCommand: npm install && npm run build

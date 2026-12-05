@@ -4,6 +4,7 @@ import type {
   Ack,
   ClientToServerEvents,
   Color,
+  GameId,
   JoinedPayload,
   ServerToClientEvents,
   SessionInfo,
@@ -47,10 +48,16 @@ export const api = {
   uno: () => request(() => t().emitWithAck('game:uno', { actionId: newActionId() })),
   report: (targetId: string) =>
     request(() => t().emitWithAck('game:report', { actionId: newActionId(), targetId })),
+  presPlay: (cardIds: string[]) =>
+    request(() => t().emitWithAck('pres:play', { actionId: newActionId(), cardIds })),
+  presPass: () => request(() => t().emitWithAck('pres:pass', { actionId: newActionId() })),
+  presGive: (cardIds: string[]) =>
+    request(() => t().emitWithAck('pres:give', { actionId: newActionId(), cardIds })),
+  presNext: () => request(() => t().emitWithAck('pres:next', { actionId: newActionId() })),
   lobby: () => request(() => t().emitWithAck('room:lobby')),
   remove: (playerId: string) => request(() => t().emitWithAck('room:remove', { playerId })),
-  create: (nickname: string) =>
-    request<JoinedPayload>(() => t().emitWithAck('room:create', { nickname })),
+  create: (nickname: string, gameId: GameId = 'uno') =>
+    request<JoinedPayload>(() => t().emitWithAck('room:create', { nickname, gameId })),
   join: (code: string, nickname: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:join', { code, nickname })),
   resume: (token: string) =>

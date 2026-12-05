@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Server } from 'socket.io';
+import { isGameId } from '@boteco/shared';
 import type { Socket } from 'socket.io';
 import type {
   Ack,
@@ -10,17 +11,23 @@ import type {
   ErrorCode,
   Color,
   GameAction,
+  GameId,
   JoinedPayload,
+  PresAction,
   ServerToClientEvents,
 } from '@boteco/shared';
 import {
   applyAction,
+  applyPresAction,
   closeUnoWindow,
   createGame,
+  createPresidente,
   getPlayerView,
+  getPresView,
   removePlayer,
+  removePresPlayer,
 } from '@boteco/engine';
-import type { GameState } from '@boteco/engine';
+import type { GameState, PresState } from '@boteco/engine';
 import { RoomManager } from './rooms.ts';
 import type { PlayerRecord, Result, RoomRecord } from './rooms.ts';
 import { UnoClock } from './unoClock.ts';
@@ -36,6 +43,8 @@ const rooms = new RoomManager({
 });
 /** Uma partida (estado autoritativo) por sala em andamento. Só existe no servidor. */
 const games = new Map<string, GameState>();
+/** Partidas do Presidente (uma por sala cujo jogo é o Presidente). */
+const presGames = new Map<string, PresState>();
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
 const lastWinners = new Map<string, string>();
 /** Relógio das janelas de UNO (3 s): só o servidor mede o tempo. */
@@ -192,8 +201,43 @@ function settle(room: RoomRecord): void {
   sendGameToAll(room);
 }
 
+/** Envia a um jogador a SUA visão do Presidente (nunca a de outro). */
+function sendPresTo(socketId: string | null, game: PresState, playerId: string): void {
+  if (!socketId) return;
+  const view = getPresView(game, playerId);
+  if (view) io.to(socketId).emit('pres:state', view);
+}
+
+function sendPresToAll(room: RoomRecord): void {
+  const game = presGames.get(room.code);
+  if (!game) return;
+  for (const p of room.players) {
+    if (!p.abandoned) sendPresTo(p.socketId, game, p.id);
+  }
+}
+
+/** Depois de QUALQUER mudança no Presidente: registra o fim do jogo e envia as visões. */
+function settlePres(room: RoomRecord): void {
+  const game = presGames.get(room.code);
+  if (!game) return;
+  const wasPlaying = room.status === 'playing';
+  if (game.phase === 'gameOver') {
+    rooms.markFinished(room);
+    if (game.winnerId) lastWinners.set(room.code, game.winnerId);
+  }
+  if (wasPlaying && room.status !== 'playing') broadcast(room);
+  sendPresToAll(room);
+}
+
+/** Reconcilia a partida da sala, seja qual for o jogo. */
+function settleRoom(room: RoomRecord): void {
+  if (room.gameId === 'presidente') settlePres(room);
+  else settle(room);
+}
+
 function dropGame(code: string, forgetWinner = true): void {
   games.delete(code);
+  presGames.delete(code);
   if (forgetWinner) lastWinners.delete(code);
   unoClock.clearRoom(code);
 }
@@ -270,9 +314,10 @@ io.on('connection', (socket: GameSocket) => {
 
   socket.on(
     'room:create',
-    guard((payload: { nickname: string }, ack: unknown) => {
+    guard((payload: { nickname: string; gameId?: GameId }, ack: unknown) => {
       if (tokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em uma sala.'));
-      respondJoined(ack, rooms.createRoom(payload?.nickname, socket.id));
+      const gameId: GameId = isGameId(payload?.gameId) ? payload.gameId : 'uno';
+      respondJoined(ack, rooms.createRoom(payload?.nickname, socket.id, gameId));
     }),
   );
 
@@ -306,6 +351,8 @@ io.on('connection', (socket: GameSocket) => {
       // Quem volta no meio da partida recebe de novo a sua mão e o estado da mesa.
       const game = games.get(room.code);
       if (game) sendGameTo(socket.id, room, game, player.id);
+      const pres = presGames.get(room.code);
+      if (pres) sendPresTo(socket.id, pres, player.id);
     }),
   );
 
@@ -331,8 +378,10 @@ io.on('connection', (socket: GameSocket) => {
       // Abandono no meio da partida: a mão volta ao monte e a vez é ajustada pelo motor.
       const game = games.get(room.code);
       if (game && playerId) removePlayer(game, playerId);
+      const pres = presGames.get(room.code);
+      if (pres && playerId) removePresPlayer(pres, playerId);
       broadcast(room);
-      settle(room);
+      settleRoom(room);
     }),
   );
 
@@ -346,16 +395,16 @@ io.on('connection', (socket: GameSocket) => {
 
       // A ordem dos jogadores na sala é a ordem dos assentos na mesa.
       const room = res.value.room;
-      games.set(
-        room.code,
-        createGame(
-          room.players.filter((p) => !p.abandoned).map((p) => p.id),
-          { firstPlayerId: lastWinners.get(room.code) ?? null },
-        ),
-      );
+      const seated = room.players.filter((p) => !p.abandoned).map((p) => p.id);
+      const firstPlayerId = lastWinners.get(room.code) ?? null;
+      if (room.gameId === 'presidente') {
+        presGames.set(room.code, createPresidente(seated, { firstPlayerId }));
+      } else {
+        games.set(room.code, createGame(seated, { firstPlayerId }));
+      }
       reply(ack, { ok: true });
       broadcast(room);
-      settle(room);
+      settleRoom(room);
     }),
   );
 
@@ -384,9 +433,11 @@ io.on('connection', (socket: GameSocket) => {
       const { room, removedId } = res.value;
       const game = games.get(room.code);
       if (game) removePlayer(game, removedId);
+      const pres = presGames.get(room.code);
+      if (pres) removePresPlayer(pres, removedId);
       reply(ack, { ok: true });
       broadcast(room);
-      settle(room);
+      settleRoom(room);
     }),
   );
 
@@ -449,6 +500,57 @@ io.on('connection', (socket: GameSocket) => {
     }),
   );
 
+  /** Aplica uma ação do Presidente. O servidor valida tudo; o cliente só pede. */
+  const runPres = (ack: unknown, action: PresAction): void => {
+    const token = tokenOf(socket);
+    const entry = token ? rooms.getByToken(token) : undefined;
+    if (!entry) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+
+    const { room, player } = entry;
+    const game = presGames.get(room.code);
+    if (!game || room.gameId !== 'presidente' || room.status !== 'playing') {
+      return reply(ack, failure('WRONG_STATE', 'Não há partida em andamento.'));
+    }
+    // Só o anfitrião começa a próxima partida (como o "Jogar novamente").
+    if (action.type === 'next' && room.hostId !== player.id) {
+      return reply(ack, failure('NOT_HOST', 'Só o anfitrião começa a próxima partida.'));
+    }
+
+    const res = applyPresAction(game, player.id, action);
+    if (!res.ok) return reply(ack, failure(res.code, res.message));
+
+    reply(ack, { ok: true });
+    settlePres(room);
+  };
+
+  socket.on(
+    'pres:play',
+    guard((payload: { actionId: string; cardIds: string[] }, ack: unknown) => {
+      runPres(ack, { type: 'play', actionId: payload?.actionId, cardIds: payload?.cardIds });
+    }),
+  );
+
+  socket.on(
+    'pres:pass',
+    guard((payload: { actionId: string }, ack: unknown) => {
+      runPres(ack, { type: 'pass', actionId: payload?.actionId });
+    }),
+  );
+
+  socket.on(
+    'pres:give',
+    guard((payload: { actionId: string; cardIds: string[] }, ack: unknown) => {
+      runPres(ack, { type: 'give', actionId: payload?.actionId, cardIds: payload?.cardIds });
+    }),
+  );
+
+  socket.on(
+    'pres:next',
+    guard((payload: { actionId: string }, ack: unknown) => {
+      runPres(ack, { type: 'next', actionId: payload?.actionId });
+    }),
+  );
+
   socket.on('disconnect', () => {
     const room = rooms.disconnect(socket.id);
     if (room) broadcast(room);
@@ -462,7 +564,7 @@ const sweeper = setInterval(() => {
     if (room) broadcast(room);
   }
   // Partidas de salas que deixaram de existir.
-  for (const code of games.keys()) {
+  for (const code of [...games.keys(), ...presGames.keys()]) {
     if (!rooms.get(code)) dropGame(code);
   }
   for (const code of lastWinners.keys()) {
@@ -472,7 +574,7 @@ const sweeper = setInterval(() => {
 sweeper.unref();
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bar da Li (UNO — Regras do Bar) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
+  console.log(`Bar da Li (UNO e Presidente) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
 });
 
 function shutdown(): void {

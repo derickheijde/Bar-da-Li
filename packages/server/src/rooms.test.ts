@@ -416,3 +416,14 @@ describe('visão pública', () => {
     assert.equal(v.hostId, players[0]!.id);
   });
 });
+
+describe('jogo da sala', () => {
+  it('a sala nasce com o jogo escolhido (UNO por padrão) e a visão informa qual é', () => {
+    const rm = new RoomManager();
+    const uno = unwrap(rm.createRoom('A', 's-uno'));
+    assert.equal(rm.view(uno.room).gameId, 'uno');
+    const pres = unwrap(rm.createRoom('B', 's-pres', 'presidente'));
+    assert.equal(rm.view(pres.room).gameId, 'presidente');
+    assert.equal(rm.view(pres.room).deckCount, 1);
+  });
+});

@@ -5,12 +5,13 @@ import {
   GAME_NAME,
   HUB_NAME,
   NICKNAME_MAX_LENGTH,
+  PRESIDENTE_NAME,
   REMOVE_AFTER_MS,
   ROOM_CODE_LENGTH,
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Card, Color, GameView, JoinedPayload, RoomView, SessionInfo } from '@boteco/shared';
+import type { Card, Color, GameId, GameView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
   api,
@@ -33,6 +34,9 @@ import {
 import type { SelectionPreview, SelectionState } from './selection.ts';
 import { GAMES } from './hub/games.ts';
 import { HubController } from './hub/index.ts';
+import { PresTableController } from './presidente/index.ts';
+import { pruneIds } from './presidente/cards.ts';
+import { presScreen } from './presidente/screen.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import './style.css';
@@ -49,6 +53,11 @@ const state = {
   session: null as SessionInfo | null,
   room: null as RoomView | null,
   game: null as GameView | null,
+  /** Visão do Presidente (quando a sala joga o Presidente) e as cartas escolhidas na mão. */
+  pres: null as PresView | null,
+  presSelection: [] as string[],
+  /** Jogo escolhido na lista da mesa (null no link de convite: o jogo vem da sala). */
+  gameId: null as GameId | null,
   /** Cartas escolhidas para a jogada, na ordem, e as cores dos coringas. */
   selection: emptySelection() as SelectionState,
   /** Fim (Date.now) de cada janela de denúncia de UNO, por jogador; o servidor manda o tempo restante. */
@@ -96,6 +105,19 @@ const table = new TableController({
   },
 });
 
+/** Mesa gráfica do Presidente (Phaser): criada uma vez, como a do UNO. */
+const presTable = new PresTableController();
+
+const GAME_TITLES: Record<GameId, { name: string; tagline: string }> = {
+  uno: { name: GAME_NAME, tagline: 'Cartas, cerveja gelada e a velha rivalidade da mesa.' },
+  presidente: { name: PRESIDENTE_NAME, tagline: 'Cubra a mesa, suba de cargo e brinde no fim.' },
+};
+
+function gameBrand(id: GameId): HTMLElement {
+  const g = GAME_TITLES[id];
+  return brand(g.name, g.tagline);
+}
+
 function setError(message: string | null): void {
   state.error = message;
   state.notice = null;
@@ -133,7 +155,11 @@ function leaveToHome(notice: string | null): void {
   state.session = null;
   state.room = null;
   state.game = null;
+  state.pres = null;
+  state.presSelection = [];
+  state.gameId = null;
   table.reset();
+  presTable.reset();
   state.selection = emptySelection();
   state.deadlines = {};
   state.code = '';
@@ -149,7 +175,7 @@ async function createRoom(): Promise<void> {
   state.busy = true;
   setError(null);
   render();
-  const res = await api.create(state.nickname);
+  const res = await api.create(state.nickname, state.gameId ?? 'uno');
   state.busy = false;
   if (res.ok) enterRoom(res);
   else setError(res.message);
@@ -212,6 +238,27 @@ async function gameAction(
   render();
 }
 
+/** Envia uma ação do Presidente. O servidor decide; se recusar, mostramos o motivo. */
+async function presAction(send: () => ReturnType<typeof api.presPass>, clearSelectionOnSuccess = true): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  setError(null);
+  render();
+  const res = await send();
+  state.busy = false;
+  if (!res.ok && res.code !== 'DUPLICATE_ACTION') setError(res.message);
+  if (res.ok && clearSelectionOnSuccess) state.presSelection = [];
+  render();
+}
+
+function togglePresCard(id: string): void {
+  state.presSelection = state.presSelection.includes(id)
+    ? state.presSelection.filter((x) => x !== id)
+    : [...state.presSelection, id];
+  setError(null);
+  render();
+}
+
 /** UNO e denúncia são urgentes (prazo de 3 s): não esperam outra ação em andamento. */
 async function fastAction(send: () => ReturnType<typeof api.draw>): Promise<void> {
   const res = await send();
@@ -265,7 +312,7 @@ async function copyInvite(): Promise<void> {
   const link = inviteLink(state.room.code);
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ title: GAME_NAME, text: 'Bora jogar uma partida?', url: link });
+      await navigator.share({ title: GAME_TITLES[state.room.gameId].name, text: 'Bora jogar uma partida?', url: link });
       return;
     }
     await navigator.clipboard.writeText(link);
@@ -345,6 +392,7 @@ function gamePicker(tableId: number): HTMLElement {
                 class: 'game-option',
                 onClick: () => {
                   state.pickTable = null;
+                  state.gameId = g.id;
                   state.screen = 'game';
                   render();
                 },
@@ -404,7 +452,7 @@ function homeScreen(): HTMLElement {
   return h(
     'main',
     { class: 'screen' },
-    brand(),
+    state.gameId ? gameBrand(state.gameId) : hasInvite ? brand(HUB_NAME, 'Você foi convidado para uma mesa do bar.') : brand(),
     h(
       'section',
       { class: 'card' },
@@ -472,13 +520,14 @@ function roomScreen(room: RoomView): HTMLElement {
   const amHost = room.hostId === me;
   const count = room.players.length;
 
-  if (room.status !== 'lobby' && state.game) return gameScreen(room, state.game);
+  if (room.status !== 'lobby' && room.gameId === 'presidente' && state.pres) return presGameScreen(room, state.pres);
+  if (room.status !== 'lobby' && room.gameId === 'uno' && state.game) return gameScreen(room, state.game);
 
   if (room.status !== 'lobby') {
     return h(
       'main',
       { class: 'screen' },
-      brand(),
+      gameBrand(room.gameId),
       h(
         'section',
         { class: 'card' },
@@ -507,7 +556,7 @@ function roomScreen(room: RoomView): HTMLElement {
   return h(
     'main',
     { class: 'screen' },
-    brand(),
+    gameBrand(room.gameId),
     h(
       'section',
       { class: 'card' },
@@ -529,7 +578,9 @@ function roomScreen(room: RoomView): HTMLElement {
       h(
         'p',
         { class: 'muted small' },
-        `Esta partida usará ${room.deckCount === 1 ? '1 baralho' : '2 baralhos'}.`,
+        room.gameId === 'presidente'
+          ? `Esta partida usará ${room.deckCount === 1 ? '1 baralho completo' : '2 baralhos completos'}, com os coringas.`
+          : `Esta partida usará ${room.deckCount === 1 ? '1 baralho' : '2 baralhos'}.`,
       ),
       amHost
         ? h(
@@ -730,9 +781,9 @@ function resultsPanel(room: RoomView, game: GameView, nameOf: (id: string) => st
 }
 
 /** Botão "Remover" (só o anfitrião vê, só para quem está desconectado). */
-function removable(room: RoomView, game: GameView, playerId: string): HTMLElement | null {
+function removable(room: RoomView, youId: string, playerId: string): HTMLElement | null {
   const offline = room.players.some((x) => x.id === playerId && !x.connected);
-  if (!offline || room.hostId !== game.you || playerId === game.you) return null;
+  if (!offline || room.hostId !== youId || playerId === youId) return null;
   const enableAt = (state.offlineSince[playerId] ?? Date.now()) + REMOVE_AFTER_MS;
   const btn = h('button', {
     type: 'button',
@@ -780,7 +831,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
   // Jogadores desconectados: o anfitrião pode removê-los depois de 60 s.
   const offlineRows = playing
     ? game.players
-        .map((p) => ({ id: p.id, btn: removable(room, game, p.id) }))
+        .map((p) => ({ id: p.id, btn: removable(room, game.you, p.id) }))
         .filter((r): r is { id: string; btn: HTMLElement } => r.btn !== null)
         .map((r) => h('p', { class: 'offline-row' }, `${nameOf(r.id)} está desconectado. `, r.btn))
     : [];
@@ -932,6 +983,48 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
   );
 }
 
+/** Tela do Presidente: monta a mesa gráfica e entrega o resto para presidente/screen.ts. */
+function presGameScreen(room: RoomView, view: PresView): HTMLElement {
+  const seats: TableSeatInfo[] = room.players.map((p) => ({
+    id: p.id,
+    name: p.nickname,
+    avatar: AVATARS[p.avatar % AVATARS.length] ?? '🙂',
+    connected: p.connected,
+  }));
+  const tableWrap = h('div', { class: 'table-wrap' });
+  presTable.mount(tableWrap);
+  presTable.update(view, seats);
+
+  return presScreen({
+    room,
+    view,
+    avatars: AVATARS,
+    selection: state.presSelection,
+    busy: state.busy,
+    brand: gameBrand('presidente'),
+    banner: banner(),
+    tableWrap,
+    tableUnavailable: presTable.unavailable,
+    soundMuted: presTable.sound.muted,
+    removable: (id) => removable(room, view.you, id),
+    onToggleSound: () => {
+      presTable.sound.setMuted(!presTable.sound.muted);
+      render();
+    },
+    onToggleCard: togglePresCard,
+    onClear: () => {
+      state.presSelection = [];
+      render();
+    },
+    onPlay: () => void presAction(() => api.presPlay(state.presSelection)),
+    onPass: () => void presAction(() => api.presPass()),
+    onGive: () => void presAction(() => api.presGive(state.presSelection)),
+    onNext: () => void presAction(() => api.presNext(), false),
+    onLobby: () => void backToLobby(),
+    onLeave: () => void leaveRoom(),
+  });
+}
+
 function historyModal(game: GameView): HTMLElement {
   const close = () => {
     state.showHistory = false;
@@ -1042,7 +1135,10 @@ socket.on('room:update', (room) => {
     if (room.status === 'lobby') {
       // Voltou ao lobby (jogar novamente): descarta a mesa da partida anterior.
       state.game = null;
+      state.pres = null;
+      state.presSelection = [];
       table.reset();
+      presTable.reset();
       state.selection = emptySelection();
       state.deadlines = {};
     }
@@ -1060,12 +1156,24 @@ socket.on('game:state', (view) => {
   render();
 });
 
+socket.on('pres:state', (view) => {
+  if (!state.session) return;
+  state.pres = view;
+  state.presSelection = pruneIds(state.presSelection, view.hand);
+  // Uma troca ou rodada nova começa do zero: sem cartas escolhidas sobrando.
+  if (view.phase !== 'playing' && view.phase !== 'exchange') state.presSelection = [];
+  render();
+});
+
 socket.on('session:replaced', () => {
   // Não apagamos o token salvo: ele agora pertence à outra aba.
   state.session = null;
   state.room = null;
   state.game = null;
+  state.pres = null;
+  state.presSelection = [];
   table.reset();
+  presTable.reset();
   state.selection = emptySelection();
   state.notice = 'Esta sessão foi aberta em outra aba ou dispositivo.';
   state.ready = true;

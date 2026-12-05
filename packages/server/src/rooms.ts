@@ -10,7 +10,7 @@ import {
   normalizeRoomCode,
   validateNickname,
 } from '@boteco/shared';
-import type { ErrorCode, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
+import type { ErrorCode, GameId, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
 
 /**
  * Gerenciador de salas: lógica pura, sem Socket.IO.
@@ -35,6 +35,8 @@ export interface PlayerRecord {
 
 export interface RoomRecord {
   code: string;
+  /** Jogo desta sala (definido ao criar). */
+  gameId: GameId;
   status: RoomStatus;
   hostId: string;
   players: PlayerRecord[];
@@ -97,6 +99,7 @@ export class RoomManager {
   createRoom(
     nicknameRaw: unknown,
     socketId: string,
+    gameId: GameId = 'uno',
   ): Result<{ room: RoomRecord; player: PlayerRecord }> {
     const nick = validateNickname(nicknameRaw);
     if (!nick.ok) return fail('INVALID_NICKNAME', nick.message);
@@ -107,6 +110,7 @@ export class RoomManager {
     const t = this.now();
     const room: RoomRecord = {
       code: this.generateCode(),
+      gameId,
       status: 'lobby',
       hostId: '',
       players: [],
@@ -359,6 +363,7 @@ export class RoomManager {
     }));
     return {
       code: room.code,
+      gameId: room.gameId,
       status: room.status,
       hostId: room.hostId,
       players,

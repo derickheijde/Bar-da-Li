@@ -113,6 +113,42 @@ Escolhas feitas para destravar o motor. **Digam se alguma deve mudar.**
 - **Logotipo das mesas:** referência bem-humorada, com marca própria ("SKÅL", seta circular vermelha e bolha de cerveja), para não usar a marca real.
 - Baralho: o seu pedido dizia "4 a 6 jogadores = 2 baralhos"; seguimos 2–4 = 1 baralho e 5–6 = 2 (4 jogadores ficam com 1).
 
+## v5: Presidente — Regras do Bar (segundo jogo do Bar da Li)
+Regras do pedido, mais as decisões abaixo (todas combinadas antes de implementar; **a correção "só vale valor MAIOR, igual não cobre" foi aplicada**).
+
+**Baralho e distribuição**
+- 1 baralho (52 cartas + 2 coringas = 54) para 2–4 jogadores; 2 baralhos (108, 4 coringas) para 5–6. Cada um recebe 11 cartas, uma a uma. **As que sobram ficam viradas e nunca entram no jogo.**
+- Força, do mais fraco ao mais forte: 3 4 5 6 7 8 9 10 J Q K A **2**. Naipes não contam.
+- Coringa nunca joga sozinho nem só com outros coringas. Em qualquer conjunto precisa haver ao menos 1 carta real; o coringa assume o valor dela. Não há limite de quantos coringas, nem de tamanho do conjunto (quina, sena…).
+
+**Rodada (vaza)**
+- Quem abre joga uma carta ou um conjunto de mesmo valor, o que quiser; **quem abre não pode passar**.
+- Quem responde joga a **mesma quantidade** de cartas com **valor MAIOR** (igual não cobre). Pode passar mesmo podendo cobrir: fica fora até o fim da rodada.
+- **Ninguém passa automaticamente.** Quem não consegue (ou não quer) cobrir precisa clicar em **Passar** e fica fora até o fim da rodada. Assim ninguém descobre se o jogador tinha ou não uma jogada, e dá para blefar.
+- A rodada acaba quando todos os outros passaram. Quem fez a última jogada **abre a próxima** com qualquer coisa.
+- **Exceção: o 2** (uma carta de 2, ou um conjunto de 2, inclusive com coringas) é o mais forte do jogo; quando alguém o joga, **a rodada termina na hora** e quem o jogou abre a próxima, sem os outros precisarem passar.
+- A vez volta a quem ainda não passou se o valor subir (continua no sentido horário).
+- Se quem ganhou a rodada **esvaziou a mão**, abre o próximo jogador (sentido horário) que ainda tem cartas.
+
+**Fim da partida, cargos e pontos**
+- A partida acaba quando sobra **só 1 jogador com cartas**: ele é o último (Cu).
+- Cargos: 2 jogadores = Presidente e Cu; 3 = Presidente, Povo, Cu; 4 = Presidente, Vice-presidente, Vice-cu, Cu; 5 = com 1 Povo; 6 = com 2 Povos.
+- Pontos: Presidente **2**, Vice-presidente **1** (só existe com 4 ou mais jogadores; com 2 e 3 jogadores só o Presidente pontua). O jogo termina com **11 pontos ou mais**; vence o maior placar (empate: quem terminou melhor na última partida). "Jogar novamente" zera pontos e cargos; começa quem venceu o jogo anterior.
+- **Mão só de coringas** (não dá para jogar): a pessoa não abre rodadas (só passa); se todos os que ainda têm cartas estiverem assim, a partida acaba e a ordem entre eles é por menos cartas, depois pelo assento. (Caso raríssimo: regra inventada para não travar o jogo; avise se preferir outra.)
+
+**Troca entre partidas** (depois de distribuir e antes de jogar; só a partir da 2ª partida)
+- **Em duas etapas, nesta ordem:**
+  1. **Entrega:** o Cu entrega **2** cartas ao Presidente e, com 4 ou mais jogadores, o Vice-cu entrega **1** ao Vice-presidente. Cada um **escolhe** as cartas, mas o jogo só libera o **"OK"** se forem de fato as mais fortes da mão (o servidor também confere). Cartas de mesmo valor são equivalentes (o naipe não importa).
+  2. **Devolução:** só depois de todas as entregas, o Presidente (2) e o Vice-presidente (1) devolvem cartas **à livre escolha** (podem ser até as recebidas).
+- **Coringas não contam** como cartas fortes: não valem na entrega e não entram na conta das "mais fortes" (substitui a decisão anterior, em que o coringa era a mais forte).
+- Quem entregou **vê quais cartas entregou**; quem recebeu vê as que recebeu.
+- Só o **Presidente** abre a nova partida. Só o **anfitrião** aperta "Próxima partida".
+
+**Sala e conexão**
+- A sala tem um jogo (UNO ou Presidente) definido na criação, a partir da mesa/jogo escolhido no salão. Link de convite não precisa saber o jogo: ele vem da sala.
+- Quem sai ou é removido (60 s desconectado): as cartas dele saem do jogo e a rodada recomeça; com menos de 2 jogadores o jogo acaba.
+- Visão privada: cada jogador recebe só a própria mão; os outros aparecem só com a quantidade de cartas. As cartas jogadas na mesa são públicas.
+
 ## Parâmetros ajustáveis
 
 | Parâmetro | Valor | Onde |

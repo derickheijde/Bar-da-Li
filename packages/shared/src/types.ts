@@ -24,6 +24,11 @@ export const REMOVE_AFTER_MS = 60_000;
 export const NICKNAME_MAX_LENGTH = 16;
 export const AVATAR_COUNT = 12;
 
+/** Jogos que o Bar da Li oferece. */
+export type GameId = 'uno' | 'presidente';
+export const GAME_IDS: readonly GameId[] = ['uno', 'presidente'];
+export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && (GAME_IDS as readonly string[]).includes(v);
+
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export type ErrorCode =
@@ -73,6 +78,8 @@ export interface PublicPlayer {
 /** Visão pública da sala, enviada a todos os participantes. */
 export interface RoomView {
   code: string;
+  /** Qual jogo esta sala joga (definido na criação). */
+  gameId: GameId;
   status: RoomStatus;
   hostId: string;
   players: PublicPlayer[];
@@ -99,6 +106,7 @@ export type Ack<T extends object = object> =
   | { ok: false; code: ErrorCode; message: string };
 
 import type { Color, GameView } from './game.ts';
+import type { PresView } from './presidente.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -109,7 +117,16 @@ export interface ClientToServerEvents {
   'game:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   'game:uno': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   'game:report': (payload: { actionId: string; targetId: string }, ack: (res: Ack) => void) => void;
-  'room:create': (payload: { nickname: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
+  'pres:play': (payload: { actionId: string; cardIds: string[] }, ack: (res: Ack) => void) => void;
+  'pres:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  /** O Presidente/Vice-presidente devolve cartas de sua escolha na troca. */
+  'pres:give': (payload: { actionId: string; cardIds: string[] }, ack: (res: Ack) => void) => void;
+  /** O anfitrião começa a próxima partida (depois do resultado). */
+  'pres:next': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  'room:create': (
+    payload: { nickname: string; gameId?: GameId },
+    ack: (res: Ack<JoinedPayload>) => void,
+  ) => void;
   'room:join': (
     payload: { code: string; nickname: string },
     ack: (res: Ack<JoinedPayload>) => void,
@@ -127,6 +144,8 @@ export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
   /** Visão privada da partida: cada jogador recebe a sua. */
   'game:state': (view: GameView) => void;
+  /** Visão privada do Presidente: cada jogador recebe a sua. */
+  'pres:state': (view: PresView) => void;
   /** Outra aba/dispositivo assumiu esta mesma sessão. */
   'session:replaced': () => void;
 }

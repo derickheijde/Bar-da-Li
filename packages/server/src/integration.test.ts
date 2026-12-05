@@ -10,7 +10,7 @@ import { createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { Ack, Color, GameView, JoinedPayload, RoomView } from '@boteco/shared';
+import type { Ack, Color, GameView, JoinedPayload, PresView, RoomView } from '@boteco/shared';
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 let server: ChildProcess;
@@ -53,6 +53,7 @@ after(() => {
 class Client {
   socket: Socket;
   view: GameView | null = null;
+  pres: PresView | null = null;
   room: RoomView | null = null;
   session: JoinedPayload['session'] | null = null;
   rawMessages: string[] = [];
@@ -62,6 +63,10 @@ class Client {
     this.socket = io(url, { transports: ['websocket'], forceNew: true });
     this.socket.on('game:state', (v: GameView) => {
       this.view = v;
+      this.rawMessages.push(JSON.stringify(v));
+    });
+    this.socket.on('pres:state', (v: PresView) => {
+      this.pres = v;
       this.rawMessages.push(JSON.stringify(v));
     });
     this.socket.on('room:update', (r: RoomView) => {
@@ -89,10 +94,10 @@ class Client {
   }
 }
 
-async function setup(n: number): Promise<Client[]> {
+async function setup(n: number, gameId?: 'uno' | 'presidente'): Promise<Client[]> {
   const cs = Array.from({ length: n }, () => new Client());
   await Promise.all(cs.map((c) => c.ready()));
-  const created: Ack<JoinedPayload> = await cs[0]!.call<JoinedPayload>('room:create', { nickname: 'P0' });
+  const created: Ack<JoinedPayload> = await cs[0]!.call<JoinedPayload>('room:create', { nickname: 'P0', gameId });
   assert.ok(created.ok);
   cs[0]!.session = created.session;
   for (let i = 1; i < n; i++) {
@@ -239,4 +244,81 @@ describe('partidas reais por Socket.IO', { timeout: 300_000 }, () => {
       cs.forEach((c) => c.close());
     }
   });
+});
+
+describe('Presidente — Regras do Bar (Socket.IO real)', () => {
+  const RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+
+  async function playPresToEnd(cs: Client[]): Promise<PresView> {
+    for (let step = 0; step < 30000; step++) {
+      const v0 = cs[0]!.pres;
+      if (!v0) {
+        await sleep(20);
+        continue;
+      }
+      if (v0.phase === 'gameOver') return v0;
+      if (v0.phase === 'handOver') {
+        await cs[0]!.call('pres:next', { actionId: cs[0]!.actionId() });
+        await sleep(5);
+        continue;
+      }
+      if (v0.phase === 'exchange') {
+        for (const c of cs) {
+          const v = c.pres;
+          if (v?.exchange?.youGive) {
+            await c.call('pres:give', { actionId: c.actionId(), cardIds: (v.exchange.youGive.strongest ? [...v.hand.filter((x) => x.rank)].sort((a, b) => RANKS.indexOf(b.rank!) - RANKS.indexOf(a.rank!)).slice(0, v.exchange.youGive.count) : v.hand.slice(0, v.exchange.youGive.count)).map((x) => x.id) });
+          }
+        }
+        await sleep(5);
+        continue;
+      }
+      const cur = cs.find((c) => c.pres && c.pres.turnId === c.pres.you);
+      const v = cur?.pres;
+      if (!cur || !v) {
+        await sleep(10);
+        continue;
+      }
+      const top = v.table[v.table.length - 1];
+      const want = top ? top.count : 1;
+      let done = false;
+      const ranks = [...new Set(v.hand.filter((x) => x.rank).map((x) => x.rank!))].sort((a, b) => RANKS.indexOf(a) - RANKS.indexOf(b));
+      for (const rank of ranks) {
+        if (top && RANKS.indexOf(rank) <= RANKS.indexOf(top.rank)) continue;
+        const pick = [...v.hand.filter((x) => x.rank === rank), ...v.hand.filter((x) => !x.rank)].slice(0, want);
+        if (pick.length < want) continue;
+        const r = await cur.call('pres:play', { actionId: cur.actionId(), cardIds: pick.map((x) => x.id) });
+        if (r.ok) {
+          done = true;
+          break;
+        }
+      }
+      if (!done) assert.ok((await cur.call('pres:pass', { actionId: cur.actionId() })).ok);
+      await sleep(2);
+    }
+    throw new Error('o Presidente não terminou');
+  }
+
+  for (const n of [2, 4, 6]) {
+    it(`${n} jogadores: partida inteira, sem vazar cartas`, async () => {
+      const cs = await setup(n, 'presidente');
+      try {
+        assert.equal(cs[0]!.room?.gameId, 'presidente');
+        assert.ok((await cs[0]!.call('room:start')).ok);
+        await sleep(150);
+        for (const c of cs) assert.equal(c.pres?.hand.length, 11);
+        // No começo, nada do que um jogador recebeu contém cartas da mão de outro.
+        cs.forEach((a, i) => {
+          const text = a.rawMessages.join('\n');
+          cs.forEach((b, j) => {
+            if (i !== j) for (const card of b.pres!.hand) assert.equal(text.includes(card.id), false, 'carta de outro vazou');
+          });
+        });
+        const end = await playPresToEnd(cs);
+        assert.equal(end.phase, 'gameOver');
+        assert.ok(end.winnerId);
+      } finally {
+        cs.forEach((c) => c.close());
+      }
+    });
+  }
 });

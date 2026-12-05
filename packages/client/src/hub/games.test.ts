@@ -6,11 +6,14 @@ import { drawSalon } from '../art/salon.ts';
 import { GAMES, findGame } from './games.ts';
 
 describe('salão e lista de jogos', () => {
-  it('por enquanto só existe o UNO — Regras do Bar, com ícone', () => {
-    assert.equal(GAMES.length, 1);
+  it('a lista traz UNO e Presidente, cada um com nome e ícone', () => {
+    assert.equal(GAMES.length, 2);
     assert.equal(GAMES[0]!.name, 'UNO — Regras do Bar');
-    assert.ok(GAMES[0]!.icon.length > 0);
+    assert.equal(GAMES[1]!.name, 'Presidente — Regras do Bar');
+    for (const g of GAMES) assert.ok(g.icon.length > 0);
+    assert.equal(new Set(GAMES.map((g) => g.icon)).size, GAMES.length, 'ícones diferentes');
     assert.equal(findGame('uno')?.id, 'uno');
+    assert.equal(findGame('presidente')?.id, 'presidente');
     assert.equal(findGame('xadrez'), undefined);
   });
 
@@ -29,10 +32,11 @@ describe('salão e lista de jogos', () => {
     }
   });
 
-  it('a arte do salão traz os cartazes e o logotipo próprio', () => {
+  it('a arte do salão traz o cardápio de giz e não usa o nome de marca real', () => {
     const p = new RecordingPainter();
     drawSalon(p);
-    const texts = p.calls.filter((c) => c.op === 'text').map((c) => String(c.args[0]));
-    assert.ok(texts.includes('CERVEJA') && texts.includes('AMIZADE') && texts.includes('SKÅL'));
+    const texts = p.calls.filter((c) => c.op === 'text').map((c) => String(c.args[0]).toUpperCase());
+    assert.ok(texts.some((x) => x.includes('CERVEJA')));
+    assert.ok(!texts.includes('SKOL'));
   });
 });

@@ -1,4 +1,4 @@
-# Bar da Li · UNO — Regras do Bar
+# Bar da Li · UNO e Presidente — Regras do Bar
 
 Jogo de cartas multiplayer (variante de UNO com regras da casa) para jogar no navegador, sem instalar nada.
 Tema: boteco brasileiro. Servidor autoritativo: o cliente só mostra a interface e envia ações.
@@ -33,7 +33,7 @@ a identidade de sessão fica em `localStorage`, então duas abas do mesmo navega
 
 ## Salão do bar e mesas (v4.1)
 
-A tela inicial é o **Salão do Bar** (5 mesas). Tocar numa mesa mostra os jogos disponíveis (por enquanto, **UNO — Regras do Bar**);
+A tela inicial é o **Salão do Bar** (5 mesas). Tocar numa mesa mostra os jogos disponíveis (**UNO — Regras do Bar** e **Presidente — Regras do Bar**);
 ao escolher, aparecem apelido e código da sala. A mesa de jogo muda conforme o número de jogadores: **uma mesa para 2 a 4**
 e **duas mesas juntas para 5 e 6**, com o logotipo "SKÅL" (referência, com marca própria). Arte desenhada por código
 (`packages/client/src/art/`), sem arquivos de imagem. Veja `docs/REGRAS-DECIDIDAS.md` (v4.1).
