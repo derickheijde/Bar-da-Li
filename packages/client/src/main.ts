@@ -43,6 +43,8 @@ import { presScreen } from './presidente/screen.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
+import { emotePanelFor } from './character/emotePanel.ts';
+import type { EmoteCtx } from './character/emotePanel.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -937,6 +939,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
       ),
 
       tableWrap,
+      playing && emotePanelFor(game.players.map((p) => p.id), game.you, nameOf, emoteCtx()),
       ...offlineRows,
 
       !playing && resultsPanel(room, game, nameOf),
@@ -1043,16 +1046,21 @@ function presGameScreen(room: RoomView, view: PresView): HTMLElement {
     onNext: () => void presAction(() => api.presNext(), false),
     onLobby: () => void backToLobby(),
     onLeave: () => void leaveRoom(),
-    emote: {
-      target: state.emoteTarget,
-      locked: Date.now() < state.emoteLockUntil,
-      onTarget: (id) => {
-        state.emoteTarget = id;
-        render();
-      },
-      onSend: (emoji) => void sendEmote(emoji),
-    },
+    emote: emoteCtx(),
   });
+}
+
+/** Estado e ações do painel de provocações (UNO e Presidente). */
+function emoteCtx(): EmoteCtx {
+  return {
+    target: state.emoteTarget,
+    locked: Date.now() < state.emoteLockUntil,
+    onTarget: (id) => {
+      state.emoteTarget = id;
+      render();
+    },
+    onSend: (emoji) => void sendEmote(emoji),
+  };
 }
 
 /** Provocação em emoji: o servidor repassa à sala; aqui só travamos o botão por um instante. */
@@ -1210,7 +1218,9 @@ socket.on('pres:state', (view) => {
 });
 
 socket.on('table:emote', (e) => {
-  if (state.session) presTable.emote(e);
+  if (!state.session) return;
+  if (state.room?.gameId === 'presidente') presTable.emote(e);
+  else table.emote(e);
 });
 
 socket.on('session:replaced', () => {

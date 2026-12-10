@@ -13,7 +13,7 @@ function view(over: Partial<GameView> = {}): GameView {
     players: [{ id: 'a', handCount: 5 }, { id: 'b', handCount: 5 }, { id: 'c', handCount: 5 }],
     currentPlayerId: 'a', direction: 1, topCard: top, activeColor: 'red',
     drawPileCount: 50, discardCount: 1, hand: [], playableCardIds: [], canDraw: false, canPass: false,
-    hasDrawn: false, discardHistory: [top], lastPlay: null, pending: null, unoWindows: [], frozen: false,
+    hasDrawn: false, discardHistory: [top], lastPlay: null, lastReport: null, pending: null, unoWindows: [], frozen: false,
     winnerId: null, turn: 1, ...over,
   };
 }

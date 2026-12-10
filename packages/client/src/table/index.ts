@@ -1,7 +1,8 @@
-import type { GameView } from '@boteco/shared';
+import type { EmotePayload, GameView } from '@boteco/shared';
 import { h } from '../dom.ts';
 import { diffViews } from './cues.ts';
 import { Sound, soundFor } from './sound.ts';
+import { reactionsFor } from './reactions.ts';
 import type { TableCallbacks, TableHandle, TableSeatInfo } from './TableScene.ts';
 
 export type { TableSeatInfo } from './TableScene.ts';
@@ -45,6 +46,7 @@ export class TableController {
     }
     this.seatsKey = key;
     const cues = diffViews(this.lastView, view);
+    const reactions = reactionsFor(this.lastView, view, cues);
     this.lastView = view;
     this.latest = { view, seats };
 
@@ -54,10 +56,15 @@ export class TableController {
     }
 
     if (this.handle) {
-      this.handle.apply(view, seats, cues);
+      this.handle.apply(view, seats, cues, reactions);
     } else if (!this.loading && !this.failed) {
       void this.load();
     }
+  }
+
+  /** Provocação em emoji vinda da sala. */
+  emote(e: EmotePayload): void {
+    this.handle?.emote(e);
   }
 
   /** Quando a partida acaba e a pessoa sai, libera o Phaser e zera o histórico de sinais. */

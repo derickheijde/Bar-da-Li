@@ -58,6 +58,8 @@ export interface GameState {
   /** Última jogada de cartas, para o aviso "Fulano jogou N cartas". */
   lastPlay: { playerId: string; count: number; seq: number } | null;
   unoWindows: UnoWindow[];
+  /** Última denúncia bem-sucedida (informação pública, usada só nas animações). */
+  lastReport: { reporterId: string; targetId: string; seq: number } | null;
   /** Quem apertou UNO primeiro e ainda está com 1 carta: ao jogar a última, não abre nova janela. */
   unoDeclared: string[];
   nextWindowId: number;
@@ -148,6 +150,7 @@ export function createGame(playerIds: readonly string[], options: GameOptions = 
     pending: null,
     lastPlay: null,
     unoWindows: [],
+    lastReport: null,
     unoDeclared: [],
     nextWindowId: 1,
     winnerQueue: [],
@@ -302,6 +305,7 @@ function doReport(state: GameState, reporterId: string, targetId: unknown, rng: 
   // Quem paga é SEMPRE o dono da janela (quem ficou com 1 ou 0 cartas), nunca quem denuncia.
   const events: GameEvent[] = [{ type: 'uno_penalty', playerId: targetId, reporterId }];
   state.unoWindows = state.unoWindows.filter((w) => w.playerId !== targetId);
+  state.lastReport = { reporterId, targetId, seq: (state.lastReport?.seq ?? 0) + 1 };
   const drawn = drawCards(state, targetIndex, UNO_PENALTY, rng, events);
   events.push({ type: 'drew', playerId: targetId, count: drawn.length });
   return { ok: true, events };

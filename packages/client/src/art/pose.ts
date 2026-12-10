@@ -4,7 +4,7 @@
  *   a = para frente (em direção à mesa), b = para a direita do personagem; origem = centro da cadeira.
  */
 
-export type PoseKind = 'idle' | 'think' | 'play' | 'win' | 'lose' | 'taunt' | 'hit';
+export type PoseKind = 'idle' | 'think' | 'play' | 'win' | 'lose' | 'taunt' | 'hit' | 'draw' | 'uno';
 
 export interface HandPose {
   a: number;
@@ -44,6 +44,8 @@ export const POSE_MS: Record<PoseKind, number | null> = {
   lose: null,
   taunt: 1200,
   hit: 1000,
+  draw: 900,
+  uno: 1400,
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -94,6 +96,27 @@ export function poseAt(kind: PoseKind, elapsed: number, clock: number, ctx: Pose
       base.torso += 3 * out;
       base.headA += 2 * out;
       base.card = p < 0.45;
+      return base;
+    }
+
+    case 'draw': {
+      // A mão vai até o monte, pega uma carta e volta com ela.
+      const p = e / (dur as number);
+      const out = p < 0.35 ? ease(p / 0.35) : p < 0.45 ? 1 : 1 - ease((p - 0.45) / 0.55);
+      base.r = { a: mix(ctx.rest - 12, ctx.reach - 8, out), b: mix(ctx.spread, 0, out), s: mix(1, 1.1, out) };
+      base.torso += 3 * out;
+      base.headA += 2 * out;
+      base.card = p > 0.4 && p < 0.95;
+      return base;
+    }
+
+    case 'uno': {
+      // Grita "UNO!": mãos para o alto e um pulinho.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const hop = Math.abs(Math.sin(e / 110)) * 3 * k;
+      base.r = { a: base.r.a + (14 + hop) * k, b: ctx.spread + 14 * k, s: mix(1, 1.35, k) };
+      base.l = { a: base.l.a + (14 + hop) * k, b: -(ctx.spread + 14 * k), s: mix(1, 1.35, k) };
+      base.torso += hop;
       return base;
     }
 

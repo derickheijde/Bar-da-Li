@@ -1,11 +1,15 @@
 import type { Appearance } from '@boteco/shared';
 import Phaser from 'phaser';
-import type { Card, GameView } from '@boteco/shared';
-import { COLOR_LABELS } from '@boteco/shared';
-import { PhaserPainter } from '../art/phaserPainter.ts';
+import type { Card, EmotePayload, GameView } from '@boteco/shared';
+import { COLOR_LABELS, DEFAULT_LOOK } from '@boteco/shared';
+import { drawCharacter, poseCtxFor } from '../art/character.ts';
+import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
+import { POSE_MS, poseAt } from '../art/pose.ts';
+import type { PoseKind } from '../art/pose.ts';
+import type { Reaction } from './reactions.ts';
 import { drawTableBackdrop } from '../art/tableArt.ts';
 import type { TableCue } from './cues.ts';
-import { TABLE_H, TABLE_W, fanOffset, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
+import { TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
 import type { Seat } from './layout.ts';
 import { CARD_COLORS, cardSymbol, describeCue } from './symbols.ts';
 
@@ -24,7 +28,8 @@ export interface TableCallbacks {
 }
 
 export interface TableHandle {
-  apply(view: GameView, seatInfo: TableSeatInfo[], cues: TableCue[]): void;
+  apply(view: GameView, seatInfo: TableSeatInfo[], cues: TableCue[], reactions?: Reaction[]): void;
+  emote(e: EmotePayload): void;
   destroy(): void;
 }
 
@@ -39,6 +44,11 @@ class TableScene extends Phaser.Scene {
   private seatInfo: TableSeatInfo[] = [];
   private bg!: Phaser.GameObjects.Container;
   private dyn!: Phaser.GameObjects.Container;
+  private chars!: Phaser.GameObjects.Container;
+  private figures = new Map<string, Phaser.GameObjects.Graphics>();
+  private moves = new Map<string, { kind: PoseKind; since: number; until: number }>();
+  private clock = 0;
+  private lastSeats: Seat[] = [];
   private fx!: Phaser.GameObjects.Container;
   private backdropMode: string | null = null;
   /** Enquanto uma carta voa até o descarte, o topo antigo continua visível. */
@@ -53,6 +63,7 @@ class TableScene extends Phaser.Scene {
 
   create(): void {
     this.bg = this.add.container(0, 0);
+    this.chars = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
     this.ready = true;
@@ -67,7 +78,7 @@ class TableScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ entrada de dados
 
-  apply(view: GameView, seatInfo: TableSeatInfo[], cues: TableCue[]): void {
+  apply(view: GameView, seatInfo: TableSeatInfo[], cues: TableCue[], reactions: Reaction[] = []): void {
     this.run(() => {
       const prevTop = this.view?.topCard ?? null;
       const seats = seatPositions(view.players.map((p) => p.id), view.you);
@@ -85,7 +96,137 @@ class TableScene extends Phaser.Scene {
         });
       }
       for (const cue of cues) this.animate(cue, seats, names);
+      for (const r of reactions) {
+        if (r.move) this.startMove(r.playerId, r.move.kind, r.move.ms);
+        if (r.emoji) this.emoteBubble(r.playerId, r.emoji);
+      }
     });
+  }
+
+  // ------------------------------------------------------------------ personagens
+
+  private startMove(id: string, kind: PoseKind, ms?: number): void {
+    const dur = ms ?? POSE_MS[kind] ?? 1500;
+    this.moves.set(id, { kind, since: this.clock, until: this.clock + dur });
+  }
+
+  private syncFigures(seats: Seat[]): void {
+    this.lastSeats = seats;
+    const ids = new Set(seats.map((s) => s.playerId));
+    for (const [id, g] of this.figures) {
+      if (!ids.has(id)) {
+        g.destroy();
+        this.figures.delete(id);
+        this.moves.delete(id);
+      }
+    }
+    for (const s of seats) {
+      if (!this.figures.has(s.playerId)) {
+        const g = this.add.graphics();
+        this.chars.add(g);
+        this.figures.set(s.playerId, g);
+      }
+    }
+  }
+
+  /** Pose "de fundo": pensando na vez; no fim, o vencedor comemora e os outros lamentam. */
+  private baseKind(id: string, view: GameView): PoseKind {
+    if (view.phase === 'playing') return view.currentPlayerId === id ? 'think' : 'idle';
+    if (view.phase === 'finished' && view.winnerId) return view.winnerId === id ? 'win' : 'lose';
+    return 'idle';
+  }
+
+  /** Redesenha os personagens a cada quadro (respiração e animações). */
+  update(time: number): void {
+    this.clock = time;
+    const view = this.view;
+    if (!view || !this.ready) return;
+    const layout = layoutFor(view.players.length);
+    const table = { x: (layout.deck.x + layout.discard.x) / 2, y: layout.deck.y };
+    for (const seat of this.lastSeats) {
+      const g = this.figures.get(seat.playerId);
+      const player = view.players.find((p) => p.id === seat.playerId);
+      if (!g || !player) continue;
+      const info = this.seatInfo.find((i) => i.id === seat.playerId);
+      const move = this.moves.get(seat.playerId);
+      const live = move && time < move.until ? move : null;
+      if (!live && move) this.moves.delete(seat.playerId);
+      const kind = live ? live.kind : this.baseKind(seat.playerId, view);
+      const since = live ? live.since : 0;
+      const dx = seat.hand.x - seat.chair.x;
+      const dy = seat.hand.y - seat.chair.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ctx = poseCtxFor(seat.chair, seat.hand, table);
+      const pose = poseAt(kind, time - since, time + seat.order * 700, ctx);
+      g.clear();
+      const painter = new GraphicsPainter(g);
+      const hasWindow = view.unoWindows.some((w) => w.playerId === seat.playerId);
+      if (hasWindow) painter.circle(seat.chair.x, seat.chair.y, 42, 0xd6281f, 0.42);
+      else if (view.phase === 'playing' && view.currentPlayerId === seat.playerId) painter.circle(seat.chair.x, seat.chair.y, 40, 0xffc23d, 0.38);
+      else if (seat.isYou) painter.circle(seat.chair.x, seat.chair.y, 38, 0x7be08f, 0.22);
+      drawCharacter(painter, info?.look ?? DEFAULT_LOOK, {
+        x: seat.chair.x,
+        y: seat.chair.y,
+        fx: dx / len,
+        fy: dy / len,
+        pose,
+        ctx,
+        cards: miniCardCount(player.handCount),
+      });
+      g.setAlpha(info && !info.connected ? 0.45 : 1);
+    }
+  }
+
+  // ------------------------------------------------------------------ provocações
+
+  emote(e: EmotePayload): void {
+    this.run(() => {
+      this.startMove(e.fromId, 'taunt');
+      this.emoteBubble(e.fromId, e.emoji);
+      if (e.toId && e.toId !== e.fromId) {
+        const from = this.lastSeats.find((s) => s.playerId === e.fromId);
+        const to = this.lastSeats.find((s) => s.playerId === e.toId);
+        if (from && to) {
+          const proj = this.add.text(from.chair.x, from.chair.y, e.emoji, { fontFamily: FONT, fontSize: '30px' }).setOrigin(0.5);
+          this.fx.add(proj);
+          this.tweens.add({
+            targets: proj,
+            x: to.chair.x,
+            y: to.chair.y,
+            scale: 1.4,
+            duration: 420,
+            ease: 'Quad.easeIn',
+            onComplete: () => {
+              proj.destroy();
+              this.startMove(e.toId!, 'hit');
+              this.emoteBubble(e.toId!, e.emoji === '😭' || e.emoji === '👏' ? '🙄' : e.n % 2 === 0 ? '😠' : '😮');
+            },
+          });
+        }
+      }
+    });
+  }
+
+  /** Balão de fala com um emoji, atrás do personagem (do lado oposto à mesa). */
+  private emoteBubble(playerId: string, emoji: string): void {
+    const seat = this.lastSeats.find((s) => s.playerId === playerId);
+    if (!seat) return;
+    const dx = seat.hand.x - seat.chair.x;
+    const dy = seat.hand.y - seat.chair.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const x = Math.max(34, Math.min(TABLE_W - 34, seat.chair.x - (dx / len) * 52));
+    const y = Math.max(34, Math.min(TABLE_H - 34, seat.chair.y - (dy / len) * 52));
+    const bg = this.add.graphics();
+    bg.fillStyle(0xfff8ea, 1);
+    bg.fillRoundedRect(-24, -24, 48, 44, 16);
+    bg.fillTriangle(-6, 18, 6, 18, (dx / len) * 6, (dy / len) * 6 + 30);
+    bg.lineStyle(2, 0x3a2410, 1);
+    bg.strokeRoundedRect(-24, -24, 48, 44, 16);
+    const label = this.add.text(0, -2, emoji, { fontFamily: FONT, fontSize: '28px' }).setOrigin(0.5);
+    const box = this.add.container(x, y, [bg, label]).setScale(0.2).setAlpha(0);
+    this.fx.add(box);
+    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 200, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: box, alpha: 0, y: y - 12, delay: 2000, duration: 400, onComplete: () => box.destroy() });
   }
 
   // ------------------------------------------------------------------ desenho
@@ -106,6 +247,7 @@ class TableScene extends Phaser.Scene {
     this.dyn.removeAll(true);
     const seats = seatPositions(view.players.map((p) => p.id), view.you);
 
+    this.syncFigures(seats);
     for (const s of seats) this.drawSeat(s, view);
     this.drawPiles(view);
     this.drawHud(view);
@@ -118,28 +260,6 @@ class TableScene extends Phaser.Scene {
     const current = view.phase === 'playing' && view.currentPlayerId === seat.playerId;
     const hasWindow = view.unoWindows.some((w) => w.playerId === seat.playerId);
     const offline = info ? !info.connected : false;
-    const { x, y } = seat.chair;
-
-    // Quem está sentado: um "boneco" (avatar) em cima da cadeira; anel dourado na vez dele.
-    const g = this.add.graphics();
-    if (current) {
-      g.fillStyle(0xffc23d, 0.35);
-      g.fillCircle(x, y, 40);
-      g.lineStyle(4, 0xffc23d, 1);
-      g.strokeCircle(x, y, 32);
-    }
-    g.fillStyle(0x2b1a0c, 1);
-    g.fillCircle(x, y, 26);
-    g.lineStyle(3, seat.isYou ? 0x7be08f : 0xf5d9a8, 1);
-    g.strokeCircle(x, y, 26);
-    this.dyn.add(g);
-    this.dyn.add(
-      this.add
-        .text(x, y, info?.avatar ?? '🙂', { fontFamily: FONT, fontSize: '26px' })
-        .setOrigin(0.5)
-        .setAlpha(offline ? 0.4 : 1),
-    );
-
     const label = `${shorten(info?.name ?? 'Jogador')}${seat.isYou ? ' (você)' : ''}${offline ? ' · off' : ''}`;
     this.dyn.add(
       this.add
@@ -154,42 +274,16 @@ class TableScene extends Phaser.Scene {
         .setOrigin(0.5),
     );
 
-    // Cartas fechadas em cima da mesa, diante de cada adversário (a sua mão fica logo abaixo da mesa).
-    if (!seat.isYou) {
-      const count = miniCardCount(player.handCount);
-      const vertical = seat.side === 'left' || seat.side === 'right';
-      for (let i = 0; i < count; i++) {
-        const mini = this.cardBack(26, 38);
-        const off = fanOffset(i, count, 11);
-        mini.setPosition(seat.hand.x + (vertical ? 0 : off), seat.hand.y + (vertical ? off : 0));
-        mini.setAngle(vertical ? 90 : 0);
-        this.dyn.add(mini);
-      }
-    }
-
-    // Selo com o número exato de cartas (vermelho quando há janela de UNO aberta).
-    const bx = x + 28;
-    const by = y - 22;
-    const badge = this.add.graphics();
-    badge.fillStyle(hasWindow ? 0xd6281f : 0x000000, 0.9);
-    badge.fillCircle(bx, by, 13);
-    badge.lineStyle(2, 0xffffff, 0.9);
-    badge.strokeCircle(bx, by, 13);
-    this.dyn.add(badge);
+    // Segunda linha: quantas cartas (e o aviso de UNO quando resta uma).
+    const n = player.handCount;
+    const line = `${n} ${n === 1 ? 'carta' : 'cartas'}${n === 1 ? ' · UNO!' : ''}`;
     this.dyn.add(
       this.add
-        .text(bx, by, String(player.handCount), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
+        .text(seat.label.x, seat.label.y + 17, line, {
+          fontFamily: FONT, fontSize: '12px', color: hasWindow || n === 1 ? '#ff8a7a' : '#ffd37a', fontStyle: n === 1 ? 'bold' : 'normal', stroke: '#2a1608', strokeThickness: 3,
+        })
         .setOrigin(0.5),
     );
-    if (player.handCount === 1) {
-      this.dyn.add(
-        this.add
-          .text(seat.label.x, seat.label.y + 18, 'UNO!', {
-            fontFamily: FONT, fontSize: '13px', color: '#ffd37a', fontStyle: 'bold', stroke: '#2a1608', strokeThickness: 3,
-          })
-          .setOrigin(0.5),
-      );
-    }
   }
 
   private drawPiles(view: GameView): void {
@@ -436,7 +530,8 @@ export function createTable(host: HTMLElement, callbacks: TableCallbacks): Table
     scene,
   });
   return {
-    apply: (view, seatInfo, cues) => scene.apply(view, seatInfo, cues),
+    apply: (view, seatInfo, cues, reactions) => scene.apply(view, seatInfo, cues, reactions),
+    emote: (e) => scene.emote(e),
     destroy: () => game.destroy(true),
   };
 }

@@ -38,7 +38,7 @@ function view(over: Partial<GameView> & { hand: Card[] }): GameView {
     canPass: false,
     hasDrawn: false,
     discardHistory: [],
-    lastPlay: null,
+    lastPlay: null, lastReport: null,
     pending: null,
     unoWindows: [],
     frozen: false,

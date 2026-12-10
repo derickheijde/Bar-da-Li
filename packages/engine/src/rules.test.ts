@@ -457,6 +457,8 @@ describe('botão de UNO e denúncia (13): vale quem aperta primeiro', () => {
     assert.ok(events.some((e) => e.type === 'drew' && e.playerId === 'p0' && e.count === 2));
     expectFail(applyAction(g, 'p0', uno()), 'NOTHING_TO_ANNOUNCE'); // o dono perdeu a corrida
     expectFail(applyAction(g, 'p1', report('p0')), 'INVALID_REPORT'); // só uma vez por jogada
+    // informação pública para a animação: quem denunciou quem (não muda nenhuma regra)
+    assert.deepEqual(g.lastReport, { reporterId: 'p2', targetId: 'p0', seq: 1 });
   });
 
   it('com 1 carta anterior, p1 (já com 1) denuncia X e X compra; p1 não é afetado', () => {

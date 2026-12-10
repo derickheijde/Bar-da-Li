@@ -1,4 +1,5 @@
-import { EMOTES, TITLE_LABELS, classifySet, describeSet, isStrongestGive, pointsForTitle } from '@boteco/shared';
+import { emotePanelFor } from '../character/emotePanel.ts';
+import { TITLE_LABELS, classifySet, describeSet, isStrongestGive, pointsForTitle } from '@boteco/shared';
 import type { PCard, PresView, RoomView } from '@boteco/shared';
 import { h } from '../dom.ts';
 import { describeEvent, isRedCard, pcardDescription, previewPlay, sortPresHand } from './cards.ts';
@@ -260,38 +261,7 @@ export function presScreen(ctx: PresScreenCtx): HTMLElement {
     );
   }
 
-  // ---- provocações: escolha o alvo e toque num emoji
-  const others = view.players.filter((p) => p.id !== view.you);
-  const emotePanel =
-    others.length > 0
-      ? h(
-          'div',
-          { class: 'emotes', 'aria-label': 'Provocações' },
-          h(
-            'div',
-            { class: 'chips', role: 'radiogroup', 'aria-label': 'Quem provocar' },
-            h(
-              'button',
-              { type: 'button', class: `chip${ctx.emote.target === null ? ' on' : ''}`, role: 'radio', 'aria-checked': String(ctx.emote.target === null), onClick: () => ctx.emote.onTarget(null) },
-              'Todos',
-            ),
-            ...others.map((p) =>
-              h(
-                'button',
-                { type: 'button', class: `chip${ctx.emote.target === p.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(ctx.emote.target === p.id), onClick: () => ctx.emote.onTarget(p.id) },
-                nameOf(p.id),
-              ),
-            ),
-          ),
-          h(
-            'div',
-            { class: 'emote-row' },
-            ...EMOTES.map((e) =>
-              h('button', { type: 'button', class: 'emote-btn', disabled: ctx.emote.locked, 'aria-label': `Provocar com ${e}`, onClick: () => ctx.emote.onSend(e) }, e),
-            ),
-          ),
-        )
-      : null;
+  const emotePanel = emotePanelFor(view.players.map((p) => p.id), view.you, nameOf, ctx.emote);
 
   const offlineRows = view.players
     .map((p) => ({ id: p.id, btn: ctx.removable(p.id) }))

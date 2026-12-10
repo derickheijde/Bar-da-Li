@@ -41,6 +41,7 @@ export function getPlayerView(
     hasDrawn: myTurn && state.hasDrawn,
     discardHistory: [...state.discardPile],
     lastPlay: state.lastPlay ? { ...state.lastPlay } : null,
+    lastReport: state.lastReport ? { ...state.lastReport } : null,
     pending: state.pending ? { total: state.pending.total, senderId: state.pending.senderId } : null,
     unoWindows: state.unoWindows.map((w) => ({
       playerId: w.playerId,

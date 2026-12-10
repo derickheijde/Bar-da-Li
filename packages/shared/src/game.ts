@@ -64,6 +64,8 @@ export interface GameView {
   lastPlay: { playerId: string; count: number; seq: number } | null;
   /** Compra acumulada: quem está na vez deve responder ou comprar `total` cartas. */
   pending: { total: number; senderId: string } | null;
+  /** Última denúncia de UNO bem-sucedida (só para animação: quem denunciou e quem pagou). `seq` muda a cada denúncia. */
+  lastReport: { reporterId: string; targetId: string; seq: number } | null;
   /** Janelas de UNO abertas: o dono aperta UNO ou qualquer outro denuncia; vale quem apertar primeiro. */
   unoWindows: { playerId: string; msLeft: number }[];
   /** Jogadas suspensas até a denúncia de UNO de um jogador sem cartas ser resolvida. */

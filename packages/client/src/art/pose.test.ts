@@ -44,6 +44,21 @@ describe('poses dos personagens', () => {
     assert.ok(l.torso < 0, 'ombros caídos');
   });
 
+  it('comprar: a mão vai ao monte e volta carregando a carta; gritar UNO levanta as mãos', () => {
+    let maxA = 0, cardOnReturn = false;
+    for (let t = 0; t < 900; t += 10) {
+      const p = poseAt('draw', t, 0, ctx);
+      maxA = Math.max(maxA, p.r.a);
+      if (t > 600 && p.card) cardOnReturn = true;
+      if (t < 150) assert.equal(p.card, false);
+    }
+    assert.ok(maxA >= ctx.reach - 9 && cardOnReturn);
+    const u = poseAt('uno', 700, 0, ctx);
+    assert.ok(u.r.s > 1.2 && u.l.s > 1.2 && u.r.b > ctx.spread);
+    assert.deepEqual(poseAt('draw', 901, 5, ctx), restPose(ctx, 5));
+    assert.deepEqual(poseAt('uno', 1401, 5, ctx), restPose(ctx, 5));
+  });
+
   it('pensar leva a mão ao queixo; provocar e ser atingido acabam sozinhos', () => {
     const t = poseAt('think', 1000, 0, ctx);
     assert.ok(t.r.a < 20 && t.tilt > 0.1);
