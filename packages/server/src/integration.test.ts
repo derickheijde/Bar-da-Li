@@ -250,6 +250,8 @@ describe('Presidente — Regras do Bar (Socket.IO real)', () => {
   const RANKS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
 
   async function playPresToEnd(cs: Client[]): Promise<PresView> {
+    /** Última visão em que cada bot agiu: evita agir duas vezes sobre a mesma (atrasada) visão. */
+    const lastActed = new Map<Client, number>();
     for (let step = 0; step < 30000; step++) {
       const v0 = cs[0]!.pres;
       if (!v0) {
@@ -272,8 +274,9 @@ describe('Presidente — Regras do Bar (Socket.IO real)', () => {
         await sleep(5);
         continue;
       }
-      const cur = cs.find((c) => c.pres && c.pres.turnId === c.pres.you);
+      const cur = cs.find((c) => c.pres && c.pres.turnId === c.pres.you && c.pres.seq !== lastActed.get(c));
       const v = cur?.pres;
+      if (cur && v) lastActed.set(cur, v.seq);
       if (!cur || !v) {
         await sleep(10);
         continue;
@@ -292,7 +295,17 @@ describe('Presidente — Regras do Bar (Socket.IO real)', () => {
           break;
         }
       }
-      if (!done) assert.ok((await cur.call('pres:pass', { actionId: cur.actionId() })).ok);
+      if (!done) {
+        const seqBefore = v.seq;
+        const res = await cur.call('pres:pass', { actionId: cur.actionId() });
+        if (!res.ok) {
+          // A recusa pode vir de uma visão atrasada (o servidor já andou); só é erro se nada mudou.
+          await sleep(30);
+          const now = cur.pres;
+          const moved = !now || now.seq !== seqBefore || now.turnId !== now.you;
+          assert.ok(moved, `passar foi recusado sem a mesa ter mudado: ${JSON.stringify(res)}`);
+        }
+      }
       await sleep(2);
     }
     throw new Error('o Presidente não terminou');
