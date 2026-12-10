@@ -1,9 +1,11 @@
 import { io } from 'socket.io-client';
+import { parseAppearance, randomAppearance } from '@boteco/shared';
 import type { Socket } from 'socket.io-client';
 import type {
   Ack,
   ClientToServerEvents,
   Color,
+  Appearance,
   GameId,
   JoinedPayload,
   ServerToClientEvents,
@@ -56,10 +58,12 @@ export const api = {
   presNext: () => request(() => t().emitWithAck('pres:next', { actionId: newActionId() })),
   lobby: () => request(() => t().emitWithAck('room:lobby')),
   remove: (playerId: string) => request(() => t().emitWithAck('room:remove', { playerId })),
-  create: (nickname: string, gameId: GameId = 'uno') =>
-    request<JoinedPayload>(() => t().emitWithAck('room:create', { nickname, gameId })),
-  join: (code: string, nickname: string) =>
-    request<JoinedPayload>(() => t().emitWithAck('room:join', { code, nickname })),
+  create: (nickname: string, gameId: GameId = 'uno', look?: Appearance) =>
+    request<JoinedPayload>(() => t().emitWithAck('room:create', { nickname, gameId, look })),
+  join: (code: string, nickname: string, look?: Appearance) =>
+    request<JoinedPayload>(() => t().emitWithAck('room:join', { code, nickname, look })),
+  setLook: (look: Appearance) => request(() => t().emitWithAck('player:look', { look })),
+  emote: (emoji: string, toId: string | null) => request(() => t().emitWithAck('table:emote', { emoji, toId })),
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),
   leave: () => request(() => t().emitWithAck('room:leave')),
@@ -114,6 +118,28 @@ export function loadNickname(): string {
 export function saveNickname(nickname: string): void {
   try {
     localStorage.setItem(NICK_KEY, nickname);
+  } catch {
+    /* ignora */
+  }
+}
+
+// O personagem fica guardado no navegador: na próxima sala ele já vem pronto.
+const LOOK_KEY = 'boteco:look';
+
+export function loadLook(): Appearance {
+  try {
+    const raw = localStorage.getItem(LOOK_KEY);
+    const parsed = raw ? parseAppearance(JSON.parse(raw)) : null;
+    if (parsed) return parsed;
+  } catch {
+    /* armazenamento indisponível ou corrompido */
+  }
+  return randomAppearance();
+}
+
+export function saveLook(look: Appearance): void {
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
   } catch {
     /* ignora */
   }

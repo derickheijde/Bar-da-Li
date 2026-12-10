@@ -38,3 +38,10 @@ Use janelas anônimas/navegadores diferentes (a sessão fica no `localStorage`).
 6. Troca: primeiro o Cu (e o Vice-cu) escolhem as cartas a entregar: o "OK" só habilita com as MAIS FORTES (tente uma fraca ou um coringa: bloqueia com motivo). Quem entregou vê o que deu. Depois o Presidente (e o Vice-presidente) devolvem cartas à vontade ("Devolver cartas").
 7. Jogar um 2 (ou um conjunto de 2): a rodada acaba na hora e quem jogou abre a próxima.
 8. Chegar a 11 pontos: aparece o vencedor; "Jogar novamente" volta ao lobby.
+
+## Personagens (v6)
+1. Crie uma sala (Presidente): na sala de espera aparece "Seu personagem". Troque molde, pele, cabelo e roupa: a prévia muda e a miniatura ao lado do seu nome também. Em outro aparelho, a miniatura dela muda em seguida.
+2. Recarregue a página e crie outra sala: o personagem escolhido continua (fica salvo no navegador).
+3. Inicie a partida (2 a 6 pessoas): cada pessoa aparece sentada na cadeira, vista de cima, com as cartas nas mãos. Na sua vez, o personagem fica pensando (mão no queixo). Ao jogar, a mão leva a carta até o centro da mesa.
+4. Quem sai primeiro comemora; no fim da partida, o Presidente comemora e o Cu faz cara de derrota.
+5. Provocações: escolha "Todos" ou um jogador e toque num emoji: o balão aparece sobre você; com alvo, o emoji voa até a pessoa, que sacode e reage. Tocar de novo em menos de 1,5 s fica bloqueado.

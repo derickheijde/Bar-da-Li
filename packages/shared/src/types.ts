@@ -62,13 +62,17 @@ export type ErrorCode =
   | 'INVALID_REPORT'
   | 'NOTHING_TO_ANNOUNCE'
   | 'UNO_WINDOW'
-  | 'NOT_REMOVABLE';
+  | 'NOT_REMOVABLE'
+  | 'INVALID_LOOK'
+  | 'INVALID_EMOTE';
 
 /** Dados públicos de um jogador. Nunca inclui o token de sessão. */
 export interface PublicPlayer {
   id: string;
   nickname: string;
   avatar: number;
+  /** Aparência do personagem (corpo, pele, cabelo e roupa). */
+  look: Appearance;
   connected: boolean;
   /** Há quanto tempo (ms) está desconectado; null se está conectado. */
   offlineMs: number | null;
@@ -107,6 +111,7 @@ export type Ack<T extends object = object> =
 
 import type { Color, GameView } from './game.ts';
 import type { PresView } from './presidente.ts';
+import type { Appearance, EmotePayload } from './character.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -124,13 +129,17 @@ export interface ClientToServerEvents {
   /** O anfitrião começa a próxima partida (depois do resultado). */
   'pres:next': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   'room:create': (
-    payload: { nickname: string; gameId?: GameId },
+    payload: { nickname: string; gameId?: GameId; look?: Appearance },
     ack: (res: Ack<JoinedPayload>) => void,
   ) => void;
   'room:join': (
-    payload: { code: string; nickname: string },
+    payload: { code: string; nickname: string; look?: Appearance },
     ack: (res: Ack<JoinedPayload>) => void,
   ) => void;
+  /** Troca a aparência do seu personagem (só fora de uma partida em andamento). */
+  'player:look': (payload: { look: Appearance }, ack: (res: Ack) => void) => void;
+  /** Provocação em emoji (para alguém ou para todos). */
+  'table:emote': (payload: { emoji: string; toId?: string | null }, ack: (res: Ack) => void) => void;
   'room:resume': (payload: { token: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
   'room:leave': (ack: (res: Ack) => void) => void;
   'room:start': (ack: (res: Ack) => void) => void;
@@ -146,6 +155,8 @@ export interface ServerToClientEvents {
   'game:state': (view: GameView) => void;
   /** Visão privada do Presidente: cada jogador recebe a sua. */
   'pres:state': (view: PresView) => void;
+  /** Alguém fez uma provocação em emoji. */
+  'table:emote': (e: EmotePayload) => void;
   /** Outra aba/dispositivo assumiu esta mesma sessão. */
   'session:replaced': () => void;
 }

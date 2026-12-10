@@ -314,18 +314,42 @@ io.on('connection', (socket: GameSocket) => {
 
   socket.on(
     'room:create',
-    guard((payload: { nickname: string; gameId?: GameId }, ack: unknown) => {
+    guard((payload: { nickname: string; gameId?: GameId; look?: unknown }, ack: unknown) => {
       if (tokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em uma sala.'));
       const gameId: GameId = isGameId(payload?.gameId) ? payload.gameId : 'uno';
-      respondJoined(ack, rooms.createRoom(payload?.nickname, socket.id, gameId));
+      respondJoined(ack, rooms.createRoom(payload?.nickname, socket.id, gameId, payload?.look));
     }),
   );
 
   socket.on(
     'room:join',
-    guard((payload: { code: string; nickname: string }, ack: unknown) => {
+    guard((payload: { code: string; nickname: string; look?: unknown }, ack: unknown) => {
       if (tokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em uma sala.'));
-      respondJoined(ack, rooms.joinRoom(payload?.code, payload?.nickname, socket.id));
+      respondJoined(ack, rooms.joinRoom(payload?.code, payload?.nickname, socket.id, payload?.look));
+    }),
+  );
+
+  socket.on(
+    'player:look',
+    guard((payload: { look: unknown }, ack: unknown) => {
+      const token = tokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const res = rooms.setLook(token, payload?.look);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      broadcast(res.value.room);
+    }),
+  );
+
+  socket.on(
+    'table:emote',
+    guard((payload: { emoji: unknown; toId?: unknown }, ack: unknown) => {
+      const token = tokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const res = rooms.emote(token, payload?.emoji, payload?.toId);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      io.to(channel(res.value.room.code)).emit('table:emote', res.value.emote);
     }),
   );
 

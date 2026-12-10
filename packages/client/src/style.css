@@ -474,3 +474,107 @@ button.link {
 .score .name { flex: 1 1 auto; }
 .score .pts { font-weight: 800; }
 .received { margin: 6px 0; }
+
+/* ---- personagem: editor, miniatura e provocações ---- */
+.thumb-wrap {
+  background: #b07a45;
+  overflow: hidden;
+  padding: 0;
+}
+.char-canvas {
+  display: block;
+  border-radius: 12px;
+}
+.char-canvas.thumb {
+  border-radius: 50%;
+}
+.char-editor {
+  display: grid;
+  gap: 12px;
+  background: #fff;
+  border: 2px solid #e6d5b4;
+  border-radius: 14px;
+  padding: 12px;
+}
+.char-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.char-preview .char-canvas {
+  background: #b07a45;
+  border: 3px solid #5a2d0c;
+}
+.char-options {
+  display: grid;
+  gap: 10px;
+}
+.opt-row {
+  display: grid;
+  gap: 4px;
+}
+.opt-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6e3b17;
+}
+.swatches,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #c9b08a;
+  padding: 0;
+  cursor: pointer;
+}
+.swatch.on {
+  box-shadow: 0 0 0 3px #2a1608;
+  transform: scale(1.1);
+}
+.chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid #c9b08a;
+  background: #fff8ea;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.chip.on {
+  background: #ffc23d;
+  border-color: #2a1608;
+  font-weight: 700;
+}
+.emotes {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.emote-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.emote-btn {
+  font-size: 24px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 2px solid #c9b08a;
+  background: #fff8ea;
+  cursor: pointer;
+  padding: 0;
+}
+.emote-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

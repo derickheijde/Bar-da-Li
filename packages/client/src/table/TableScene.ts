@@ -1,3 +1,4 @@
+import type { Appearance } from '@boteco/shared';
 import Phaser from 'phaser';
 import type { Card, GameView } from '@boteco/shared';
 import { COLOR_LABELS } from '@boteco/shared';
@@ -12,6 +13,8 @@ export interface TableSeatInfo {
   id: string;
   name: string;
   avatar: string;
+  /** Aparência do personagem (usada nas mesas que desenham personagens). */
+  look?: Appearance;
   connected: boolean;
 }
 

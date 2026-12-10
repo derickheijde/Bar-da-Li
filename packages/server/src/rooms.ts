@@ -1,16 +1,20 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   AVATAR_COUNT,
+  EMOTE_COOLDOWN_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROOM_CODE_ALPHABET,
   REMOVE_AFTER_MS,
   ROOM_CODE_LENGTH,
   deckCountFor,
+  isEmote,
+  parseAppearance,
+  randomAppearance,
   normalizeRoomCode,
   validateNickname,
 } from '@boteco/shared';
-import type { ErrorCode, GameId, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
+import type { Appearance, EmotePayload, ErrorCode, GameId, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
 
 /**
  * Gerenciador de salas: lógica pura, sem Socket.IO.
@@ -25,6 +29,8 @@ export interface PlayerRecord {
   token: string;
   nickname: string;
   avatar: number;
+  look: Appearance;
+  lastEmoteAt: number;
   joinedAt: number;
   connected: boolean;
   disconnectedAt: number | null;
@@ -42,6 +48,8 @@ export interface RoomRecord {
   players: PlayerRecord[];
   createdAt: number;
   lastActivity: number;
+  /** Contador das provocações da sala. */
+  emoteSeq: number;
 }
 
 export interface Failure {
@@ -100,6 +108,7 @@ export class RoomManager {
     nicknameRaw: unknown,
     socketId: string,
     gameId: GameId = 'uno',
+    look?: unknown,
   ): Result<{ room: RoomRecord; player: PlayerRecord }> {
     const nick = validateNickname(nicknameRaw);
     if (!nick.ok) return fail('INVALID_NICKNAME', nick.message);
@@ -116,9 +125,10 @@ export class RoomManager {
       players: [],
       createdAt: t,
       lastActivity: t,
+      emoteSeq: 0,
     };
     this.rooms.set(room.code, room);
-    const player = this.addPlayer(room, nick.value, socketId);
+    const player = this.addPlayer(room, nick.value, socketId, look);
     room.hostId = player.id;
     return { ok: true, value: { room, player } };
   }
@@ -127,6 +137,7 @@ export class RoomManager {
     codeRaw: unknown,
     nicknameRaw: unknown,
     socketId: string,
+    look?: unknown,
   ): Result<{ room: RoomRecord; player: PlayerRecord }> {
     const code = normalizeRoomCode(codeRaw);
     const room = code ? this.rooms.get(code) : undefined;
@@ -149,7 +160,7 @@ export class RoomManager {
       return fail('NICKNAME_TAKEN', 'Já existe alguém com esse apelido na sala.');
     }
 
-    const player = this.addPlayer(room, nick.value, socketId);
+    const player = this.addPlayer(room, nick.value, socketId, look);
     return { ok: true, value: { room, player } };
   }
 
@@ -289,6 +300,38 @@ export class RoomManager {
     return { ok: true, value: { room, removedId: target.id } };
   }
 
+  /** Troca a aparência do personagem (só no lobby, antes da partida). */
+  setLook(token: unknown, look: unknown): Result<{ room: RoomRecord }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_ROOM', 'Você não está em nenhuma sala.');
+    const parsed = parseAppearance(look);
+    if (!parsed) return fail('INVALID_LOOK', 'Aparência inválida.');
+    if (entry.room.status !== 'lobby') return fail('WRONG_STATE', 'O personagem só muda antes da partida.');
+    entry.player.look = parsed;
+    entry.room.lastActivity = this.now();
+    return { ok: true, value: { room: entry.room } };
+  }
+
+  /** Valida uma provocação em emoji e devolve o que deve ser enviado à sala. */
+  emote(token: unknown, emoji: unknown, toId: unknown): Result<{ room: RoomRecord; emote: EmotePayload }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_ROOM', 'Você não está em nenhuma sala.');
+    const { room, player } = entry;
+    if (!isEmote(emoji)) return fail('INVALID_EMOTE', 'Emoji não permitido.');
+    let target: string | null = null;
+    if (toId !== undefined && toId !== null) {
+      const t = typeof toId === 'string' ? room.players.find((p) => p.id === toId && !p.abandoned) : undefined;
+      if (!t || t.id === player.id) return fail('INVALID_EMOTE', 'Alvo inválido.');
+      target = t.id;
+    }
+    const now = this.now();
+    if (now - player.lastEmoteAt < EMOTE_COOLDOWN_MS) return fail('RATE_LIMITED', 'Calma! Espere um instante para provocar de novo.');
+    player.lastEmoteAt = now;
+    room.lastActivity = now;
+    room.emoteSeq += 1;
+    return { ok: true, value: { room, emote: { fromId: player.id, toId: target, emoji, n: room.emoteSeq } } };
+  }
+
   /** Depois do fim da partida, o anfitrião devolve todos ao lobby para jogar de novo (seção 15). */
   returnToLobby(token: unknown): Result<{ room: RoomRecord }> {
     const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
@@ -357,6 +400,7 @@ export class RoomManager {
       id: p.id,
       nickname: p.nickname,
       avatar: p.avatar,
+      look: p.look,
       connected: p.connected,
       offlineMs: p.connected || p.disconnectedAt === null ? null : Math.max(0, this.now() - p.disconnectedAt),
       isHost: p.id === room.hostId,
@@ -385,7 +429,7 @@ export class RoomManager {
     }
   }
 
-  private addPlayer(room: RoomRecord, nickname: string, socketId: string): PlayerRecord {
+  private addPlayer(room: RoomRecord, nickname: string, socketId: string, look?: unknown): PlayerRecord {
     const used = new Set(room.players.map((p) => p.avatar));
     let avatar = randomInt(AVATAR_COUNT);
     for (let i = 0; i < AVATAR_COUNT; i++) {
@@ -401,6 +445,8 @@ export class RoomManager {
       token: randomBytes(24).toString('hex'),
       nickname,
       avatar,
+      look: parseAppearance(look) ?? randomAppearance(() => randomInt(1_000_000) / 1_000_000),
+      lastEmoteAt: 0,
       joinedAt: t,
       connected: true,
       disconnectedAt: null,

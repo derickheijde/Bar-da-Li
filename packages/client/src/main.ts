@@ -1,5 +1,6 @@
 import {
   AVATAR_COUNT,
+  EMOTE_COOLDOWN_MS,
   COLORS,
   COLOR_LABELS,
   GAME_NAME,
@@ -11,12 +12,14 @@ import {
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Card, Color, GameId, GameView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
+import type { Appearance, Card, Color, GameId, GameView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
   api,
   clearSession,
+  loadLook,
   loadNickname,
+  saveLook,
   loadSession,
   saveNickname,
   saveSession,
@@ -39,6 +42,7 @@ import { pruneIds } from './presidente/cards.ts';
 import { presScreen } from './presidente/screen.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
+import { characterEditor, characterThumb } from './character/editor.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -65,6 +69,11 @@ const state = {
   /** Quando (Date.now) cada jogador desconectado caiu; serve para liberar o botão "Remover" aos 60 s. */
   offlineSince: {} as Record<string, number>,
   nickname: loadNickname(),
+  /** Aparência do seu personagem (guardada no navegador). */
+  look: loadLook(),
+  /** Provocações: quem é o alvo escolhido (null = todos) e até quando o botão fica travado. */
+  emoteTarget: null as string | null,
+  emoteLockUntil: 0,
   code: '',
   error: null as string | null,
   notice: null as string | null,
@@ -175,7 +184,7 @@ async function createRoom(): Promise<void> {
   state.busy = true;
   setError(null);
   render();
-  const res = await api.create(state.nickname, state.gameId ?? 'uno');
+  const res = await api.create(state.nickname, state.gameId ?? 'uno', state.look);
   state.busy = false;
   if (res.ok) enterRoom(res);
   else setError(res.message);
@@ -193,7 +202,7 @@ async function joinRoom(): Promise<void> {
   state.busy = true;
   setError(null);
   render();
-  const res = await api.join(code, state.nickname);
+  const res = await api.join(code, state.nickname, state.look);
   state.busy = false;
   if (res.ok) enterRoom(res);
   else setError(res.message);
@@ -508,11 +517,19 @@ function playerRow(_room: RoomView, p: RoomView['players'][number], isMe: boolea
   return h(
     'li',
     { class: `player${p.connected ? '' : ' offline'}` },
-    h('span', { class: 'avatar', 'aria-hidden': 'true' }, AVATARS[p.avatar % AVATARS.length]),
+    h('span', { class: 'avatar thumb-wrap', 'aria-hidden': 'true' }, characterThumb(isMe ? state.look : p.look)),
     h('span', { class: 'name' }, p.nickname, isMe && h('em', {}, ' (você)')),
     p.isHost && h('span', { class: 'badge host' }, 'Anfitrião'),
     !p.connected && h('span', { class: 'badge off' }, 'Reconectando…'),
   );
+}
+
+/** Muda o personagem: guarda no navegador e avisa a sala (só vale antes da partida). */
+function changeLook(next: Appearance): void {
+  state.look = next;
+  saveLook(next);
+  render();
+  void api.setLook(next);
 }
 
 function roomScreen(room: RoomView): HTMLElement {
@@ -575,6 +592,8 @@ function roomScreen(room: RoomView): HTMLElement {
         h('span', { class: 'count' }, `${count}/${room.maxPlayers}`),
       ),
       h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
+      h('h2', {}, 'Seu personagem'),
+      characterEditor(state.look, changeLook),
       h(
         'p',
         { class: 'muted small' },
@@ -822,6 +841,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
       id: p.id,
       name: p.nickname,
       avatar: AVATARS[p.avatar % AVATARS.length] ?? '🙂',
+      look: p.look,
       connected: p.connected,
     }));
   const tableWrap = h('div', { class: 'table-wrap' });
@@ -989,6 +1009,7 @@ function presGameScreen(room: RoomView, view: PresView): HTMLElement {
     id: p.id,
     name: p.nickname,
     avatar: AVATARS[p.avatar % AVATARS.length] ?? '🙂',
+    look: p.look,
     connected: p.connected,
   }));
   const tableWrap = h('div', { class: 'table-wrap' });
@@ -1022,7 +1043,30 @@ function presGameScreen(room: RoomView, view: PresView): HTMLElement {
     onNext: () => void presAction(() => api.presNext(), false),
     onLobby: () => void backToLobby(),
     onLeave: () => void leaveRoom(),
+    emote: {
+      target: state.emoteTarget,
+      locked: Date.now() < state.emoteLockUntil,
+      onTarget: (id) => {
+        state.emoteTarget = id;
+        render();
+      },
+      onSend: (emoji) => void sendEmote(emoji),
+    },
   });
+}
+
+/** Provocação em emoji: o servidor repassa à sala; aqui só travamos o botão por um instante. */
+async function sendEmote(emoji: string): Promise<void> {
+  if (Date.now() < state.emoteLockUntil) return;
+  state.emoteLockUntil = Date.now() + EMOTE_COOLDOWN_MS;
+  setTimeout(render, EMOTE_COOLDOWN_MS + 50);
+  render();
+  const res = await api.emote(emoji, state.emoteTarget);
+  if (!res.ok) {
+    state.emoteLockUntil = 0;
+    setError(res.message);
+    render();
+  }
 }
 
 function historyModal(game: GameView): HTMLElement {
@@ -1163,6 +1207,10 @@ socket.on('pres:state', (view) => {
   // Uma troca ou rodada nova começa do zero: sem cartas escolhidas sobrando.
   if (view.phase !== 'playing' && view.phase !== 'exchange') state.presSelection = [];
   render();
+});
+
+socket.on('table:emote', (e) => {
+  if (state.session) presTable.emote(e);
 });
 
 socket.on('session:replaced', () => {

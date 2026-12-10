@@ -1,4 +1,4 @@
-import type { PresEvent, PresView } from '@boteco/shared';
+import type { EmotePayload, PresEvent, PresView } from '@boteco/shared';
 import { h } from '../dom.ts';
 import { Sound } from '../table/sound.ts';
 import type { SoundName } from '../table/sound.ts';
@@ -79,6 +79,11 @@ export class PresTableController {
 
     if (this.handle) this.handle.apply(view, seats, events);
     else if (!this.loading && !this.failed) void this.load();
+  }
+
+  /** Provocação em emoji vinda da sala (ignorada se a mesa gráfica não carregou). */
+  emote(e: EmotePayload): void {
+    this.handle?.emote(e);
   }
 
   reset(): void {

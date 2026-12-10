@@ -149,6 +149,13 @@ Regras do pedido, mais as decisões abaixo (todas combinadas antes de implementa
 - Quem sai ou é removido (60 s desconectado): as cartas dele saem do jogo e a rodada recomeça; com menos de 2 jogadores o jogo acaba.
 - Visão privada: cada jogador recebe só a própria mão; os outros aparecem só com a quantidade de cartas. As cartas jogadas na mesa são públicas.
 
+## v6: Personagens personalizáveis (etapa 1: Presidente)
+
+- **Editor** na sala de espera (antes de iniciar): molde feminino/masculino; cor da pele (6), cabelo (6 estilos, 8 cores), roupa (5 estilos, 8 cores) e botão "Sortear". A escolha fica guardada **no navegador** (`boteco:look`) e é enviada ao criar/entrar na sala; mudar no lobby avisa a sala (`player:look`). Todos veem o personagem de todos. Só muda antes da partida.
+- **Na mesa do Presidente:** cada jogador aparece sentado, visto de cima, com as cartas nas mãos (mão fechada com até 7 cartas; o número exato vem na linha do nome). Animações: **respirando** (parado), **pensando** (na sua vez), **jogando** (mão leva a carta ao centro), **vitória** (Presidente da partida e vencedor do jogo), **derrota** (Cu da partida e perdedores do jogo), **sair primeiro** (comemora com 🎉) e jogar um **2** (balão 😎).
+- **Provocações:** painel com 8 emojis (😏 🤣 😡 👏 😭 🔥 🍺 🫵) e alvo à escolha ("Todos" ou um jogador). O emoji sai do balão de quem provoca, voa até o alvo, que reage (sacode e abre um balão 😮/😠/🙄). Tempo mínimo de 1,5 s entre provocações; o servidor só aceita emojis dessa lista e alvos que estejam na sala. Provocações não alteram as regras nem o estado do jogo.
+- **Etapa 2 (pendente):** UNO com personagens, animações de comprar/jogar/denunciar/ganhar/perder e balões nas "sacanagens" (inverter, bloquear, +2/+4), com reações de surpresa/raiva.
+
 ## Parâmetros ajustáveis
 
 | Parâmetro | Valor | Onde |

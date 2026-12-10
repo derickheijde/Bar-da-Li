@@ -427,3 +427,47 @@ describe('jogo da sala', () => {
     assert.equal(rm.view(pres.room).deckCount, 1);
   });
 });
+
+describe('personagem e provocações', () => {
+  const look = { body: 'm', skin: 1, hairStyle: 2, hairColor: 3, outfitStyle: 4, outfitColor: 5 } as const;
+
+  it('guarda a aparência enviada ao criar/entrar; sem aparência, sorteia uma válida', () => {
+    const rm = new RoomManager();
+    const a = unwrap(rm.createRoom('Ana', sid(), 'uno', look));
+    assert.deepEqual(a.player.look, look);
+    const b = unwrap(rm.joinRoom(a.room.code, 'Bia', sid()));
+    assert.ok(b.player.look.skin >= 0);
+    const c = unwrap(rm.joinRoom(a.room.code, 'Cai', sid(), { body: 'z' }));
+    assert.ok(c.player.look.body === 'f' || c.player.look.body === 'm', 'inválida vira sorteio');
+    assert.deepEqual(rm.view(a.room).players[0]!.look, look);
+  });
+
+  it('muda a aparência só no lobby e só se for válida', () => {
+    const { rm, room, players } = setup(2);
+    unwrap(rm.setLook(players[0]!.token, look));
+    assert.deepEqual(players[0]!.look, look);
+    assert.equal(rm.setLook(players[0]!.token, { ...look, skin: 99 }).ok, false);
+    assert.equal(rm.setLook('nope', look).ok, false);
+    unwrap(rm.start(players[0]!.token));
+    assert.equal(room.status, 'playing');
+    assert.equal(rm.setLook(players[0]!.token, look).ok, false);
+  });
+
+  it('provocação: valida emoji e alvo, e aplica o tempo mínimo entre elas', () => {
+    const clock = makeClock();
+    const { rm, players } = setup(3, new RoomManager({ now: clock.now }));
+    const [a, b] = players;
+    const ok = unwrap(rm.emote(a!.token, '😏', b!.id));
+    assert.deepEqual([ok.emote.fromId, ok.emote.toId, ok.emote.emoji, ok.emote.n], [a!.id, b!.id, '😏', 1]);
+    assert.equal(rm.emote(a!.token, '🤣', null).ok, false, 'rápido demais');
+    clock.advance(2000);
+    assert.equal(unwrap(rm.emote(a!.token, '🤣', null)).emote.toId, null);
+    clock.advance(2000);
+    assert.equal(rm.emote(a!.token, '💩', null).ok, false, 'emoji fora da lista');
+    assert.equal(rm.emote(a!.token, '😏', 'fantasma').ok, false, 'alvo inexistente');
+    assert.equal(rm.emote(a!.token, '😏', a!.id).ok, false, 'não provoca a si mesmo');
+    assert.equal(rm.emote('x', '😏', null).ok, false);
+    // o limite é por jogador
+    assert.equal(rm.emote(b!.token, '🔥', a!.id).ok, true);
+  });
+});
