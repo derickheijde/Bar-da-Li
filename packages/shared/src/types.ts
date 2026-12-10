@@ -148,6 +148,8 @@ export interface ClientToServerEvents {
   /** Pula para o próximo da fila. `uid` evita pular duas vezes quando dois jogadores clicam juntos. */
   'media:next': (payload: { uid?: number }, ack: (res: Ack) => void) => void;
   /** Para tudo e zera a fila. */
+  /** Pula só a faixa atual de uma playlist (o item continua na fila). */
+  'media:step': (payload: { uid: number }, ack: (res: Ack) => void) => void;
   'media:stop': (ack: (res: Ack) => void) => void;
   /** O player de alguém terminou (ou não conseguiu tocar) o item `uid`: avança a fila. */
   'media:ended': (payload: { uid: number }, ack?: (res: Ack) => void) => void;

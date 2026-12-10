@@ -8,6 +8,7 @@ interface RoomMedia {
   queue: MediaItem[];
   startedAt: number;
   seq: number;
+  step: number;
   nextUid: number;
   /** Última ação de fila de cada jogador (limite de velocidade). */
   last: Map<string, number>;
@@ -38,7 +39,7 @@ export class MediaManager {
   private room(code: string): RoomMedia {
     let r = this.rooms.get(code);
     if (!r) {
-      r = { queue: [], startedAt: 0, seq: 0, nextUid: 1, last: new Map() };
+      r = { queue: [], startedAt: 0, seq: 0, step: 0, nextUid: 1, last: new Map() };
       this.rooms.set(code, r);
     }
     return r;
@@ -46,7 +47,7 @@ export class MediaManager {
 
   state(code: string): MediaState {
     const r = this.rooms.get(code);
-    return { queue: r ? r.queue.map((i) => ({ ...i })) : [], startedAt: r?.startedAt ?? 0, now: this.now(), seq: r?.seq ?? 0 };
+    return { queue: r ? r.queue.map((i) => ({ ...i })) : [], startedAt: r?.startedAt ?? 0, now: this.now(), step: r?.step ?? 0, seq: r?.seq ?? 0 };
   }
 
   private touch(r: RoomMedia): void {
@@ -88,6 +89,17 @@ export class MediaManager {
     return { ok: true, value: this.state(code) };
   }
 
+  /** Pula só a faixa atual de uma playlist: o item continua na fila e todos os players avançam uma faixa. */
+  step(code: string, playerId: string, uid: unknown): Result<MediaState> {
+    const r = this.room(code);
+    const cur = r.queue[0];
+    if (!cur || cur.kind !== 'playlist' || cur.uid !== uid) return { ok: true, value: this.state(code) };
+    if (this.throttled(r, playerId)) return fail('RATE_LIMITED', 'Calma! Espere um instante para mexer na fila de novo.');
+    r.step += 1;
+    this.touch(r);
+    return { ok: true, value: this.state(code) };
+  }
+
   /** Para tudo e zera a fila. */
   stop(code: string, playerId: string): Result<MediaState> {
     const r = this.room(code);
@@ -95,6 +107,7 @@ export class MediaManager {
     if (this.throttled(r, playerId)) return fail('RATE_LIMITED', 'Calma! Espere um instante para mexer na fila de novo.');
     r.queue = [];
     r.startedAt = 0;
+    r.step = 0;
     this.touch(r);
     return { ok: true, value: this.state(code) };
   }
@@ -110,6 +123,7 @@ export class MediaManager {
   private advance(r: RoomMedia): void {
     r.queue.shift();
     r.startedAt = 0;
+    r.step = 0;
     this.touch(r);
   }
 

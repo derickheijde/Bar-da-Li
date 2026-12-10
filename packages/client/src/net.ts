@@ -66,6 +66,7 @@ export const api = {
   emote: (emoji: string, toId: string | null) => request(() => t().emitWithAck('table:emote', { emoji, toId })),
   mediaAdd: (url: string) => request(() => t().emitWithAck('media:add', { url })),
   mediaNext: (uid: number) => request(() => t().emitWithAck('media:next', { uid })),
+  mediaStep: (uid: number) => request(() => t().emitWithAck('media:step', { uid })),
   mediaStop: () => request(() => t().emitWithAck('media:stop')),
   mediaEnded: (uid: number) => {
     socket.emit('media:ended', { uid });

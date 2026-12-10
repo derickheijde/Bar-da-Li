@@ -131,3 +131,38 @@ describe('fila do BarTube', () => {
     assert.equal(f.m.state('R').queue[0]!.title, '');
   });
 });
+
+describe('pular faixa dentro de uma playlist', () => {
+  it('step só vale para playlist em execução, mantém o item na fila e conta os pulos', () => {
+    const { m, advance } = make();
+    m.add('R', 'p1', 'Ana', PL);
+    advance(1000);
+    const a = m.step('R', 'p2', 1);
+    assert.ok(a.ok);
+    assert.equal(a.value.step, 1);
+    assert.equal(a.value.queue.length, 1, 'a playlist continua na fila');
+    advance(1000);
+    const b = m.step('R', 'p2', 99); // uid velho: ignora
+    assert.ok(b.ok);
+    assert.equal(b.value.step, 1);
+    advance(1000);
+    const c = m.next('R', 'p1', 1);
+    assert.ok(c.ok);
+    assert.equal(c.value.queue.length, 0);
+    assert.equal(c.value.step, 0, 'zera ao sair');
+  });
+
+  it('step ignora vídeo único e respeita o intervalo', () => {
+    const { m, advance } = make();
+    m.add('R', 'p1', 'Ana', V(1));
+    advance(1000);
+    const a = m.step('R', 'p2', 1);
+    assert.ok(a.ok);
+    assert.equal(a.value.step, 0);
+    m.add('R2', 'p1', 'Ana', PL);
+    advance(1000);
+    assert.ok(m.step('R2', 'p2', 1).ok);
+    const quick = m.step('R2', 'p2', 1);
+    assert.equal(quick.ok, false);
+  });
+});

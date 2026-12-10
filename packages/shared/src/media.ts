@@ -28,6 +28,8 @@ export interface MediaState {
   startedAt: number;
   /** Hora do servidor (ms) quando este estado foi enviado (para corrigir o relógio de cada um). */
   now: number;
+  /** Quantas vezes pularam de faixa dentro da playlist atual (só playlists; volta a 0 a cada item novo). */
+  step: number;
   /** Muda a cada alteração. */
   seq: number;
 }

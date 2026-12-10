@@ -8,6 +8,7 @@ import type { YTPlayer } from './youtube.ts';
 export interface MediaApi {
   add(url: string): Promise<Ack>;
   next(uid: number): Promise<Ack>;
+  step(uid: number): Promise<Ack>;
   stop(): Promise<Ack>;
   ended(uid: number): void;
 }
@@ -35,7 +36,8 @@ export class BarTube {
   private muted = false;
   private reportedUid: number | null = null;
   private blockTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingLoad: { item: MediaItem; start: number } | null = null;
+  private pendingLoad: { item: MediaItem; start: number; index: number } | null = null;
+  private lastStep = 0;
 
   // janela do computador
   private readonly input = h('input', {
@@ -127,7 +129,12 @@ export class BarTube {
     this.state = s;
     const plan = planFor(this.currentUid, s, Date.now());
     if (plan.type === 'stop') this.stopPlayer();
-    else if (plan.type === 'load') this.startItem(plan.item, plan.start);
+    else if (plan.type === 'load') this.startItem(plan.item, plan.start, s.step);
+    else if (s.step > this.lastStep && this.currentItem?.kind === 'playlist') {
+      // Alguém pulou de faixa dentro da playlist: todos avançam uma faixa.
+      this.lastStep = s.step;
+      this.player?.nextVideo();
+    }
     this.refresh();
   }
 
@@ -150,7 +157,11 @@ export class BarTube {
   private async skip(): Promise<void> {
     const cur = this.state?.queue[0];
     if (!cur || !this.api) return;
-    const res = await this.api.next(cur.uid);
+    // Playlist com mais faixas: "Próximo" pula só a faixa; na última (ou vídeo único) pula o item.
+    const p = this.player;
+    const list = cur.kind === 'playlist' && p ? p.getPlaylist() : null;
+    const more = !!list && p!.getPlaylistIndex() < list.length - 1;
+    const res = more ? await this.api.step(cur.uid) : await this.api.next(cur.uid);
     if (!res.ok) this.say(res.message, true);
   }
 
@@ -197,12 +208,13 @@ export class BarTube {
   }
 
   // ---------- player ----------
-  private startItem(item: MediaItem, start: number): void {
+  private startItem(item: MediaItem, start: number, step: number): void {
+    this.lastStep = step;
     this.currentUid = item.uid;
     this.currentItem = item;
     this.reportedUid = null;
     this.unblock.hidden = true;
-    this.pendingLoad = { item, start };
+    this.pendingLoad = { item, start, index: item.kind === 'playlist' ? step : 0 };
     if (this.playerReady && this.player) this.applyLoad();
     else void this.ensurePlayer();
   }
@@ -213,7 +225,7 @@ export class BarTube {
     if (!p || !pl) return;
     this.pendingLoad = null;
     if (pl.item.kind === 'video') p.loadVideoById({ videoId: pl.item.ref, startSeconds: pl.start });
-    else p.loadPlaylist({ list: pl.item.ref, listType: 'playlist', index: 0 });
+    else p.loadPlaylist({ list: pl.item.ref, listType: 'playlist', index: pl.index });
     if (this.muted) p.mute();
     this.armBlockedCheck(pl.item.uid);
   }

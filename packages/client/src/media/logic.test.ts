@@ -4,7 +4,7 @@ import type { MediaItem, MediaState } from '@boteco/shared';
 import { elapsedSeconds, planFor, startOffset, thumbUrl } from './logic.ts';
 
 const item = (uid: number, kind: 'video' | 'playlist' = 'video'): MediaItem => ({ uid, kind, ref: 'abcdefghijk', title: '', addedBy: 'A' });
-const st = (queue: MediaItem[], startedAt: number, now: number): MediaState => ({ queue, startedAt, now, seq: 1 });
+const st = (queue: MediaItem[], startedAt: number, now: number): MediaState => ({ queue, startedAt, now, step: 0, seq: 1 });
 
 test('elapsedSeconds usa o relógio do servidor, não o local', () => {
   // servidor 100s à frente do local: não pode afetar o resultado

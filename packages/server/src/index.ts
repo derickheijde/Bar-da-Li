@@ -401,6 +401,16 @@ io.on('connection', (socket: GameSocket) => {
   );
 
   socket.on(
+    'media:step',
+    guard((payload: { uid?: unknown }, ack: unknown) => {
+      const entry = mediaEntry(ack);
+      if (!entry) return;
+      const code = entry.room.code;
+      mediaReply(ack, code, media.step(code, entry.player.id, payload?.uid));
+    }),
+  );
+
+  socket.on(
     'media:stop',
     guard((ack: unknown) => {
       const entry = mediaEntry(ack);

@@ -126,6 +126,7 @@ const bartube = new BarTube();
 const mediaApi = {
   add: (url: string) => api.mediaAdd(url),
   next: (uid: number) => api.mediaNext(uid),
+  step: (uid: number) => api.mediaStep(uid),
   stop: () => api.mediaStop(),
   ended: (uid: number) => api.mediaEnded(uid),
 };
