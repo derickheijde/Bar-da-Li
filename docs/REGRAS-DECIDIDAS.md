@@ -153,8 +153,12 @@ Regras do pedido, mais as decisões abaixo (todas combinadas antes de implementa
 
 - **Editor** na sala de espera (antes de iniciar): molde feminino/masculino; cor da pele (6), cabelo (6 estilos, 8 cores), roupa (5 estilos, 8 cores) e botão "Sortear". A escolha fica guardada **no navegador** (`boteco:look`) e é enviada ao criar/entrar na sala; mudar no lobby avisa a sala (`player:look`). Todos veem o personagem de todos. Só muda antes da partida.
 - **Na mesa do Presidente:** cada jogador aparece sentado, visto de cima, com as cartas nas mãos (mão fechada com até 7 cartas; o número exato vem na linha do nome). Animações: **respirando** (parado), **pensando** (na sua vez), **jogando** (mão leva a carta ao centro), **vitória** (Presidente da partida e vencedor do jogo), **derrota** (Cu da partida e perdedores do jogo), **sair primeiro** (comemora com 🎉) e jogar um **2** (balão 😎).
-- **Provocações:** painel com 8 emojis (😏 🤣 😡 👏 😭 🔥 🍺 🫵) e alvo à escolha ("Todos" ou um jogador). O emoji sai do balão de quem provoca, voa até o alvo, que reage (sacode e abre um balão 😮/😠/🙄). Tempo mínimo de 1,5 s entre provocações; o servidor só aceita emojis dessa lista e alvos que estejam na sala. Provocações não alteram as regras nem o estado do jogo.
-- **Etapa 2 (pendente):** UNO com personagens, animações de comprar/jogar/denunciar/ganhar/perder e balões nas "sacanagens" (inverter, bloquear, +2/+4), com reações de surpresa/raiva.
+- **Provocações:** painel com 8 emojis (😏 🤣 😡 👏 😭 🔥 🍺 👉) e alvo à escolha ("Todos" ou um jogador). O emoji sai do balão de quem provoca, voa até o alvo, que reage (sacode e abre um balão 😮/😠/🙄). Tempo mínimo de 1,5 s entre provocações; o servidor só aceita emojis dessa lista e alvos que estejam na sala. Provocações não alteram as regras nem o estado do jogo.
+### v6.1: Personagens no UNO (etapa 2)
+- Mesma mesa, mesmos personagens e mesmo painel de provocações do Presidente. Nenhuma regra do UNO mudou. O estado público ganhou só `lastReport` (quem denunciou quem), usado apenas nas animações.
+- **Animações:** comprar (a mão vai ao monte e volta com a carta), jogar (leva a carta ao centro), pensando (na vez), gritar UNO (apertou a tempo: mãos para o alto e 🗣️), vitória/derrota no fim da partida (vencedor comemora, os outros lamentam).
+- **Sacanagens (balão + reação):** +2 → 😏; +4 → 😈; bloqueio → 😏 (a vítima é quem ia jogar); inversor → 😏 (a vítima é quem ia jogar; sobre compra, quem mandou a compra). A vítima sacode e abre 😮 ou 😠. Compra paga: 😩. **Bloqueio que cancela a compra:** quem se salvou faz 😌 e quem mandou a compra fica 😠.
+- **Denúncia de UNO:** quem denunciou comemora (😎; 🎉 se a vitória do outro foi cancelada) e quem foi pego faz cara de derrota (😭) e compra 2. Janela de UNO aberta: aro vermelho no personagem.
 
 ## Parâmetros ajustáveis
 

@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { TITLE_LABELS } from '@boteco/shared';
 import type { EmotePayload, PCard, PresEvent, PresPlay, PresView } from '@boteco/shared';
 import { DEFAULT_LOOK } from '@boteco/shared';
-import { drawCharacter, poseCtxFor } from '../art/character.ts';
+import { drawCharacter, poseCtxFor, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
-import { POSE_MS, poseAt } from '../art/pose.ts';
+import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import { drawTableBackdrop } from '../art/tableArt.ts';
 import { TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from '../table/layout.ts';
@@ -32,7 +32,7 @@ class PresScene extends Phaser.Scene {
   /** Um Graphics por jogador, redesenhado a cada quadro (respiração, jogadas, comemoração). */
   private figures = new Map<string, Phaser.GameObjects.Graphics>();
   /** Animações passageiras (jogar, provocar, levar provocação, comemorar). */
-  private moves = new Map<string, { kind: PoseKind; since: number; until: number }>();
+  private moves = new Map<string, { kind: PoseKind; since: number; until: number; aim?: { a: number; b: number } }>();
   private clock = 0;
   private lastSeats: Seat[] = [];
   private topPlay: Phaser.GameObjects.Container | null = null;
@@ -80,9 +80,9 @@ class PresScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ personagens
 
-  private startMove(id: string, kind: PoseKind, ms?: number): void {
+  private startMove(id: string, kind: PoseKind, ms?: number, aim?: { a: number; b: number }): void {
     const dur = ms ?? POSE_MS[kind] ?? 1500;
-    this.moves.set(id, { kind, since: this.clock, until: this.clock + dur });
+    this.moves.set(id, { kind, since: this.clock, until: this.clock + dur, aim });
   }
 
   /** Lances do jogo viram animações: jogar, comemorar ao sair, 2 (jogada forte). */
@@ -130,6 +130,8 @@ class PresScene extends Phaser.Scene {
       const dy = seat.hand.y - seat.chair.y;
       const len = Math.hypot(dx, dy) || 1;
       const ctx = poseCtxFor(seat.chair, seat.hand, table);
+      ctx.mug = toLocal(seat.chair, dx / len, dy / len, seat.mug);
+      if (live?.aim) ctx.aim = live.aim;
       const pose = poseAt(kind, time - since, time + seat.order * 700, ctx);
       g.clear();
       const painter = new GraphicsPainter(g);
@@ -152,7 +154,17 @@ class PresScene extends Phaser.Scene {
 
   emote(e: EmotePayload): void {
     this.run(() => {
-      this.startMove(e.fromId, 'taunt');
+      const fromSeat = this.lastSeats.find((s) => s.playerId === e.fromId);
+      const toSeat = e.toId ? this.lastSeats.find((s) => s.playerId === e.toId) : undefined;
+      let aim: { a: number; b: number } | undefined;
+      if (fromSeat) {
+        const fl = Math.hypot(fromSeat.hand.x - fromSeat.chair.x, fromSeat.hand.y - fromSeat.chair.y) || 1;
+        const ffx = (fromSeat.hand.x - fromSeat.chair.x) / fl;
+        const ffy = (fromSeat.hand.y - fromSeat.chair.y) / fl;
+        const goal = toSeat ? toSeat.chair : { x: TABLE_W / 2, y: TABLE_H / 2 };
+        aim = toLocal(fromSeat.chair, ffx, ffy, goal);
+      }
+      this.startMove(e.fromId, poseForEmote(e.emoji), undefined, aim);
       this.emoteBubble(e.fromId, e.emoji);
       if (e.toId && e.toId !== e.fromId) {
         const from = this.lastSeats.find((s) => s.playerId === e.fromId);

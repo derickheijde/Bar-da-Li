@@ -64,7 +64,7 @@ export function randomAppearance(rand: () => number = Math.random): Appearance {
 // ------------------------------------------------------------------ provocações (emojis)
 
 /** Emojis permitidos nas provocações (o servidor recusa qualquer outro). */
-export const EMOTES = ['😏', '🤣', '😡', '👏', '😭', '🔥', '🍺', '🫵'] as const;
+export const EMOTES = ['😏', '🤣', '😡', '👏', '😭', '🔥', '🍺', '👉'] as const;
 export type Emote = (typeof EMOTES)[number];
 export const isEmote = (v: unknown): v is Emote => typeof v === 'string' && (EMOTES as readonly string[]).includes(v);
 

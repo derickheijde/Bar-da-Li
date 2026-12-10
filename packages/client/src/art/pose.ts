@@ -4,7 +4,38 @@
  *   a = para frente (em direção à mesa), b = para a direita do personagem; origem = centro da cadeira.
  */
 
-export type PoseKind = 'idle' | 'think' | 'play' | 'win' | 'lose' | 'taunt' | 'hit' | 'draw' | 'uno';
+export type PoseKind =
+  | 'idle'
+  | 'think'
+  | 'play'
+  | 'win'
+  | 'lose'
+  | 'taunt'
+  | 'hit'
+  | 'draw'
+  | 'uno'
+  // uma animação para cada provocação em emoji
+  | 'smug'
+  | 'laugh'
+  | 'rage'
+  | 'clap'
+  | 'cry'
+  | 'pump'
+  | 'drink'
+  | 'point';
+
+/** Provocação em emoji → animação do personagem. */
+export const EMOTE_POSE: Record<string, PoseKind> = {
+  '😏': 'smug',
+  '🤣': 'laugh',
+  '😡': 'rage',
+  '👏': 'clap',
+  '😭': 'cry',
+  '🔥': 'pump',
+  '🍺': 'drink',
+  '👉': 'point',
+};
+export const poseForEmote = (emoji: string): PoseKind => EMOTE_POSE[emoji] ?? 'taunt';
 
 export interface HandPose {
   a: number;
@@ -24,6 +55,8 @@ export interface Pose {
   l: HandPose;
   /** Carta na mão direita (durante a jogada). */
   card: boolean;
+  /** Caneca de cerveja na mão direita (ao beber). */
+  mug: boolean;
 }
 
 export interface PoseCtx {
@@ -33,6 +66,10 @@ export interface PoseCtx {
   reach: number;
   /** Afastamento lateral das mãos em repouso. */
   spread: number;
+  /** Onde está a caneca da pessoa (coordenadas locais). */
+  mug?: { a: number; b: number };
+  /** Direção (local) para onde apontar. */
+  aim?: { a: number; b: number };
 }
 
 /** Duração (ms) das animações que acabam sozinhas; as demais ficam até o jogo trocar a pose. */
@@ -46,6 +83,14 @@ export const POSE_MS: Record<PoseKind, number | null> = {
   hit: 1000,
   draw: 900,
   uno: 1400,
+  smug: 1800,
+  laugh: 1800,
+  rage: 1600,
+  clap: 1800,
+  cry: 2000,
+  pump: 1600,
+  drink: 2600,
+  point: 1600,
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -66,6 +111,7 @@ export function restPose(ctx: PoseCtx, clock = 0): Pose {
     r: { a: ctx.rest - 12 + wob, b: ctx.spread, s: 1 },
     l: { a: ctx.rest - 12 - wob, b: -ctx.spread, s: 1 },
     card: false,
+    mug: false,
   };
 }
 
@@ -117,6 +163,106 @@ export function poseAt(kind: PoseKind, elapsed: number, clock: number, ctx: Pose
       base.r = { a: base.r.a + (14 + hop) * k, b: ctx.spread + 14 * k, s: mix(1, 1.35, k) };
       base.l = { a: base.l.a + (14 + hop) * k, b: -(ctx.spread + 14 * k), s: mix(1, 1.35, k) };
       base.torso += hop;
+      return base;
+    }
+
+    case 'smug': {
+      // Recosta, inclina a cabeça e alisa o queixo com ar de superioridade.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      base.tilt = -0.26 * k;
+      base.torso += -2 * k;
+      base.headB = 2 * k;
+      base.r = { a: mix(base.r.a, 11, k), b: mix(base.r.b, 8, k) + Math.sin(e / 140) * 1.2 * k, s: mix(1, 1.15, k) };
+      return base;
+    }
+
+    case 'laugh': {
+      // Gargalhada: o corpo todo balança e as mãos seguram a barriga.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const shake = Math.sin(e / 45);
+      base.torso += shake * 1.3 * k;
+      base.headA += -2 * k + shake * 0.8 * k;
+      base.tilt = Math.sin(e / 60) * 0.14 * k;
+      base.r = { a: mix(base.r.a, 3, k), b: mix(base.r.b, 11, k), s: mix(1, 1.1, k) };
+      base.l = { a: mix(base.l.a, 3, k), b: mix(base.l.b, -11, k), s: mix(1, 1.1, k) };
+      return base;
+    }
+
+    case 'rage': {
+      // Socos na mesa, um depois do outro.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const hitR = Math.abs(Math.sin(e / 120));
+      const hitL = Math.abs(Math.cos(e / 120));
+      base.r = { a: mix(base.r.a, ctx.rest + 16, hitR * k), b: ctx.spread, s: mix(1, 1.25, k) };
+      base.l = { a: mix(base.l.a, ctx.rest + 16, hitL * k), b: -ctx.spread, s: mix(1, 1.25, k) };
+      base.torso += 2 * Math.max(hitR, hitL) * k;
+      base.tilt = Math.sin(e / 40) * 0.08 * k;
+      return base;
+    }
+
+    case 'clap': {
+      // Palmas: as duas mãos se encontram à frente, várias vezes.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const open = (Math.sin(e / 85) + 1) / 2;
+      const gap = 2 + open * 13;
+      base.r = { a: mix(base.r.a, 24, k), b: mix(base.r.b, gap, k), s: mix(1, 1.2, k) };
+      base.l = { a: mix(base.l.a, 24, k), b: mix(base.l.b, -gap, k), s: mix(1, 1.2, k) };
+      base.torso += 1.2 * open * k;
+      return base;
+    }
+
+    case 'cry': {
+      // Mãos no rosto e ombros tremendo.
+      const k = ease(Math.min(1, e / 300)) * (1 - ease((e - ((dur as number) - 300)) / 300));
+      base.r = { a: mix(base.r.a, 9, k), b: mix(base.r.b, 8, k), s: mix(1, 1.1, k) };
+      base.l = { a: mix(base.l.a, 9, k), b: mix(base.l.b, -8, k), s: mix(1, 1.1, k) };
+      base.torso += Math.sin(e / 70) * 1.1 * k;
+      base.headA += -1 * k;
+      base.tilt = Math.sin(e / 130) * 0.08 * k;
+      return base;
+    }
+
+    case 'pump': {
+      // Punhos para o alto, alternando (fogo!).
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const up = Math.sin(e / 100);
+      base.r = { a: base.r.a + (14 + up * 8) * k, b: ctx.spread + 10 * k, s: mix(1, 1.35, k) };
+      base.l = { a: base.l.a + (14 - up * 8) * k, b: -(ctx.spread + 10 * k), s: mix(1, 1.35, k) };
+      base.torso += Math.abs(up) * 1.5 * k;
+      return base;
+    }
+
+    case 'drink': {
+      // Pega a caneca, bebe um gole (cabeça para trás) e devolve à mesa.
+      const p = e / (dur as number);
+      const mug = ctx.mug ?? { a: ctx.rest * 0.9, b: 40 };
+      const rest = { a: ctx.rest - 12, b: ctx.spread };
+      const mouth = { a: 9, b: 3 };
+      let hand: { a: number; b: number };
+      if (p < 0.25) hand = { a: mix(rest.a, mug.a, ease(p / 0.25)), b: mix(rest.b, mug.b, ease(p / 0.25)) };
+      else if (p < 0.4) hand = mug;
+      else if (p < 0.6) hand = { a: mix(mug.a, mouth.a, ease((p - 0.4) / 0.2)), b: mix(mug.b, mouth.b, ease((p - 0.4) / 0.2)) };
+      else if (p < 0.75) hand = mouth;
+      else if (p < 0.9) hand = { a: mix(mouth.a, mug.a, ease((p - 0.75) / 0.15)), b: mix(mouth.b, mug.b, ease((p - 0.75) / 0.15)) };
+      else hand = { a: mix(mug.a, rest.a, ease((p - 0.9) / 0.1)), b: mix(mug.b, rest.b, ease((p - 0.9) / 0.1)) };
+      const sip = p >= 0.55 && p < 0.78 ? Math.sin(((p - 0.55) / 0.23) * Math.PI) : 0;
+      base.r = { a: hand.a, b: hand.b, s: 1 + 0.2 * sip };
+      base.headA += -3 * sip;
+      base.torso += -1.5 * sip;
+      base.tilt = -0.12 * sip;
+      base.mug = p > 0.22 && p < 0.92;
+      return base;
+    }
+
+    case 'point': {
+      // Aponta o braço direito para quem está sendo provocado.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const aim = ctx.aim ?? { a: 1, b: 0 };
+      const len = Math.hypot(aim.a, aim.b) || 1;
+      const reach = 46 * Math.min(1, k * 1.6) + Math.sin(e / 70) * 2 * k;
+      base.r = { a: (aim.a / len) * reach, b: 14 + (aim.b / len) * reach, s: mix(1, 1.15, k) };
+      base.torso += 1.5 * k;
+      base.tilt = (aim.b / len) * 0.12 * k;
       return base;
     }
 

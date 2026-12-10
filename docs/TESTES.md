@@ -45,3 +45,13 @@ Use janelas anônimas/navegadores diferentes (a sessão fica no `localStorage`).
 3. Inicie a partida (2 a 6 pessoas): cada pessoa aparece sentada na cadeira, vista de cima, com as cartas nas mãos. Na sua vez, o personagem fica pensando (mão no queixo). Ao jogar, a mão leva a carta até o centro da mesa.
 4. Quem sai primeiro comemora; no fim da partida, o Presidente comemora e o Cu faz cara de derrota.
 5. Provocações: escolha "Todos" ou um jogador e toque num emoji: o balão aparece sobre você; com alvo, o emoji voa até a pessoa, que sacode e reage. Tocar de novo em menos de 1,5 s fica bloqueado.
+
+## Personagens no UNO (v6.1)
+1. Crie uma sala do UNO com 2 a 4 pessoas: os personagens aparecem sentados, com as cartas na mão, e o da vez fica pensando.
+2. Compre uma carta: a mão vai ao monte e volta com ela. Jogue uma carta: a mão leva a carta ao centro.
+3. Jogue +2, +4, bloqueio ou inversor: quem jogou faz cara de sacana (balão 😏/😈) e a vítima sacode e fica 😮 ou 😠. Cancele uma compra com bloqueio: quem cancelou faz 😌 e quem mandou a compra fica 😠.
+4. Fique com 1 carta e aperte UNO a tempo: o personagem levanta as mãos e grita. Deixe a janela abrir e peça para outra pessoa denunciar: ela comemora, você faz 😭 e compra 2 cartas.
+5. No fim da partida, o vencedor comemora e os outros lamentam. O painel de provocações abaixo da mesa funciona igual ao do Presidente.
+
+## Provocações com animação própria (v6.2)
+Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gargalha segurando a barriga; 😡 dá socos na mesa; 👏 bate palmas; 😭 chora com as mãos no rosto; 🔥 levanta os punhos; 🍺 pega o copo da mesa, bebe um gole e devolve; 👉 aponta o braço para o alvo escolhido (ou para a mesa, se for "Todos"). O molde feminino tem busto à frente do tronco.

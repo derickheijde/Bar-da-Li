@@ -36,6 +36,13 @@ export interface DrawOpts {
   scale?: number;
 }
 
+/** Ponto do mundo → coordenadas locais do personagem (a: frente, b: direita), relativas à cadeira. */
+export function toLocal(chair: { x: number; y: number }, fx: number, fy: number, pt: { x: number; y: number }): { a: number; b: number } {
+  const dx = pt.x - chair.x;
+  const dy = pt.y - chair.y;
+  return { a: dx * fx + dy * fy, b: dx * -fy + dy * fx };
+}
+
 /** Calcula o contexto de pose (distâncias) a partir do desenho geométrico da cadeira e da mão. */
 export function poseCtxFor(chair: { x: number; y: number }, hand: { x: number; y: number }, table: { x: number; y: number }): PoseCtx {
   return {
@@ -106,6 +113,14 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
     ell(t, halfW - 1, 5, 5, skin);
   }
 
+  // ---- molde feminino: busto à frente do tronco
+  if (female) {
+    for (const s of [-1, 1]) {
+      ell(t + 11, s * 6.5, 6.2, 5.6, shade(cloth, 0.82), 0.9);
+      ell(t + 11.5, s * 6.5, 5.2, 4.6, shade(cloth, 1.1));
+    }
+  }
+
   // ---- braços (ombro → cotovelo → mão)
   const arm = (side: 1 | -1, h: { a: number; b: number; s: number }): void => {
     const sa = t;
@@ -156,6 +171,14 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
     const ca = pose.r.a + 8;
     poly([[ca - 12, pose.r.b - 8.5], [ca - 12, pose.r.b + 8.5], [ca + 12, pose.r.b + 8.5], [ca + 12, pose.r.b - 8.5]], 0x3a2410);
     poly([[ca - 11, pose.r.b - 7.5], [ca - 11, pose.r.b + 7.5], [ca + 11, pose.r.b + 7.5], [ca + 11, pose.r.b - 7.5]], 0xfffaf0);
+  }
+  if (pose.mug) {
+    const [ma, mb] = [pose.r.a + 3, pose.r.b + 2];
+    ell(ma, mb + 7, 3, 2, 0xf5f1e6, 1); // alça
+    dot(ma, mb, 7.5, 0xf5f1e6);
+    dot(ma, mb, 6, 0xe8a317);
+    dot(ma - 1, mb - 1.5, 2.2, 0xfffbe8, 0.9);
+    dot(ma + 1.5, mb + 1.5, 1.6, 0xfffbe8, 0.8);
   }
   hand(pose.r);
 
