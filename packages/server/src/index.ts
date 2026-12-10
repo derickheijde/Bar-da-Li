@@ -13,6 +13,7 @@ import type {
   GameAction,
   GameId,
   JoinedPayload,
+  MediaState,
   PresAction,
   ServerToClientEvents,
 } from '@boteco/shared';
@@ -30,6 +31,7 @@ import {
 import type { GameState, PresState } from '@boteco/engine';
 import { RoomManager } from './rooms.ts';
 import type { PlayerRecord, Result, RoomRecord } from './rooms.ts';
+import { MediaManager, youtubeTitle } from './media.ts';
 import { UnoClock } from './unoClock.ts';
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -45,6 +47,8 @@ const rooms = new RoomManager({
 const games = new Map<string, GameState>();
 /** Partidas do Presidente (uma por sala cujo jogo é o Presidente). */
 const presGames = new Map<string, PresState>();
+/** Fila do BarTube de cada sala (só na memória). */
+const media = new MediaManager({ fetchTitle: youtubeTitle });
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
 const lastWinners = new Map<string, string>();
 /** Relógio das janelas de UNO (3 s): só o servidor mede o tempo. */
@@ -150,6 +154,10 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 
 const channel = (code: string) => `room:${code}`;
 
+media.onChange = (code, state) => {
+  io.to(channel(code)).emit('media:state', state);
+};
+
 function broadcast(room: RoomRecord): void {
   io.to(channel(room.code)).emit('room:update', rooms.view(room));
 }
@@ -236,6 +244,7 @@ function settleRoom(room: RoomRecord): void {
 }
 
 function dropGame(code: string, forgetWinner = true): void {
+  if (forgetWinner) media.clear(code); // sala encerrada: some a fila
   games.delete(code);
   presGames.delete(code);
   if (forgetWinner) lastWinners.delete(code);
@@ -272,6 +281,7 @@ function tokenOf(socket: GameSocket): string | null {
 function bind(socket: GameSocket, room: RoomRecord, player: PlayerRecord): JoinedPayload {
   socket.data.token = player.token;
   void socket.join(channel(room.code));
+  socket.emit('media:state', media.state(room.code)); // quem entra já recebe o que está tocando
   return {
     session: { token: player.token, playerId: player.id, roomCode: room.code },
     room: rooms.view(room),
@@ -350,6 +360,65 @@ io.on('connection', (socket: GameSocket) => {
       if (!res.ok) return reply(ack, failure(res.code, res.message));
       reply(ack, { ok: true });
       io.to(channel(res.value.room.code)).emit('table:emote', res.value.emote);
+    }),
+  );
+
+  /** BarTube: todo jogador da sala pode colocar links na fila, pular ou parar. */
+  const mediaEntry = (ack: unknown) => {
+    const token = tokenOf(socket);
+    const entry = token ? rooms.getByToken(token) : undefined;
+    if (!entry) {
+      reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      return null;
+    }
+    return entry;
+  };
+  const mediaReply = (ack: unknown, code: string, res: Result<MediaState>) => {
+    if (!res.ok) return reply(ack, failure(res.code, res.message));
+    reply(ack, { ok: true });
+    io.to(channel(code)).emit('media:state', res.value);
+  };
+
+  socket.on(
+    'media:add',
+    guard((payload: { url: unknown }, ack: unknown) => {
+      const entry = mediaEntry(ack);
+      if (!entry) return;
+      const code = entry.room.code;
+      mediaReply(ack, code, media.add(code, entry.player.id, entry.player.nickname, payload?.url));
+    }),
+  );
+
+  socket.on(
+    'media:next',
+    guard((payload: { uid?: unknown }, ack: unknown) => {
+      const entry = mediaEntry(ack);
+      if (!entry) return;
+      const code = entry.room.code;
+      const uid = typeof payload?.uid === 'number' ? payload.uid : undefined;
+      mediaReply(ack, code, media.next(code, entry.player.id, uid));
+    }),
+  );
+
+  socket.on(
+    'media:stop',
+    guard((ack: unknown) => {
+      const entry = mediaEntry(ack);
+      if (!entry) return;
+      const code = entry.room.code;
+      mediaReply(ack, code, media.stop(code, entry.player.id));
+    }),
+  );
+
+  socket.on(
+    'media:ended',
+    guard((payload: { uid?: unknown }, ack?: unknown) => {
+      const token = tokenOf(socket);
+      const entry = token ? rooms.getByToken(token) : undefined;
+      if (!entry) return;
+      const res = media.ended(entry.room.code, payload?.uid);
+      if (res.changed) io.to(channel(entry.room.code)).emit('media:state', res.state);
+      reply(ack, { ok: true });
     }),
   );
 

@@ -64,7 +64,9 @@ export type ErrorCode =
   | 'UNO_WINDOW'
   | 'NOT_REMOVABLE'
   | 'INVALID_LOOK'
-  | 'INVALID_EMOTE';
+  | 'INVALID_EMOTE'
+  | 'INVALID_LINK'
+  | 'QUEUE_FULL';
 
 /** Dados públicos de um jogador. Nunca inclui o token de sessão. */
 export interface PublicPlayer {
@@ -112,6 +114,7 @@ export type Ack<T extends object = object> =
 import type { Color, GameView } from './game.ts';
 import type { PresView } from './presidente.ts';
 import type { Appearance, EmotePayload } from './character.ts';
+import type { MediaState } from './media.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -140,6 +143,14 @@ export interface ClientToServerEvents {
   'player:look': (payload: { look: Appearance }, ack: (res: Ack) => void) => void;
   /** Provocação em emoji (para alguém ou para todos). */
   'table:emote': (payload: { emoji: string; toId?: string | null }, ack: (res: Ack) => void) => void;
+  /** BarTube: coloca um link (vídeo ou playlist do YouTube) no fim da fila da sala. */
+  'media:add': (payload: { url: string }, ack: (res: Ack) => void) => void;
+  /** Pula para o próximo da fila. `uid` evita pular duas vezes quando dois jogadores clicam juntos. */
+  'media:next': (payload: { uid?: number }, ack: (res: Ack) => void) => void;
+  /** Para tudo e zera a fila. */
+  'media:stop': (ack: (res: Ack) => void) => void;
+  /** O player de alguém terminou (ou não conseguiu tocar) o item `uid`: avança a fila. */
+  'media:ended': (payload: { uid: number }, ack?: (res: Ack) => void) => void;
   'room:resume': (payload: { token: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
   'room:leave': (ack: (res: Ack) => void) => void;
   'room:start': (ack: (res: Ack) => void) => void;
@@ -155,6 +166,8 @@ export interface ServerToClientEvents {
   'game:state': (view: GameView) => void;
   /** Visão privada do Presidente: cada jogador recebe a sua. */
   'pres:state': (view: PresView) => void;
+  /** Estado da fila do BarTube (enviado a quem entra e a cada mudança). */
+  'media:state': (state: MediaState) => void;
   /** Alguém fez uma provocação em emoji. */
   'table:emote': (e: EmotePayload) => void;
   /** Outra aba/dispositivo assumiu esta mesma sessão. */

@@ -64,6 +64,12 @@ export const api = {
     request<JoinedPayload>(() => t().emitWithAck('room:join', { code, nickname, look })),
   setLook: (look: Appearance) => request(() => t().emitWithAck('player:look', { look })),
   emote: (emoji: string, toId: string | null) => request(() => t().emitWithAck('table:emote', { emoji, toId })),
+  mediaAdd: (url: string) => request(() => t().emitWithAck('media:add', { url })),
+  mediaNext: (uid: number) => request(() => t().emitWithAck('media:next', { uid })),
+  mediaStop: () => request(() => t().emitWithAck('media:stop')),
+  mediaEnded: (uid: number) => {
+    socket.emit('media:ended', { uid });
+  },
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),
   leave: () => request(() => t().emitWithAck('room:leave')),

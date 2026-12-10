@@ -160,6 +160,18 @@ Regras do pedido, mais as decisões abaixo (todas combinadas antes de implementa
 - **Sacanagens (balão + reação):** +2 → 😏; +4 → 😈; bloqueio → 😏 (a vítima é quem ia jogar); inversor → 😏 (a vítima é quem ia jogar; sobre compra, quem mandou a compra). A vítima sacode e abre 😮 ou 😠. Compra paga: 😩. **Bloqueio que cancela a compra:** quem se salvou faz 😌 e quem mandou a compra fica 😠.
 - **Denúncia de UNO:** quem denunciou comemora (😎; 🎉 se a vitória do outro foi cancelada) e quem foi pego faz cara de derrota (😭) e compra 2. Janela de UNO aberta: aro vermelho no personagem.
 
+## BarTube — YouTube compartilhado (v7)
+
+Nenhuma regra de UNO nem de Presidente mudou. É um recurso da sala, igual nos dois jogos.
+
+- **Computador antigo** (visto de cima) no balcão do salão (só enfeite) e no canto superior esquerdo da mesa de jogo (clicável). Ao clicar abre a janela "BarTube", em pixel art, que pode ser minimizada (vira o botão 💻 no canto inferior esquerdo).
+- **Fila única por sala**, guardada no servidor (máx. 25). Qualquer jogador cola um link de vídeo ou playlist do YouTube e entra no fim da fila; toca em ordem. Se um vídeo não puder ser reproduzido (bloqueado para incorporar), pula para o próximo.
+- **Qualquer jogador** pode clicar em **Próximo** ou **Parar tudo** (zera a fila). Intervalo mínimo de 0,7 s entre ações do mesmo jogador; dois "Próximo" ao mesmo tempo só avançam um item.
+- **Player flutuante** no canto superior direito (arrastável, pode diminuir, tela cheia, mudo só para si). Pausar pelos controles do próprio vídeo e silenciar são locais: não afetam os outros.
+- Quem entra no meio de um vídeo começa no ponto certo (relógio do servidor). Em playlists a sincronia é aproximada (começa do início da playlist atual).
+- Só links do YouTube são aceitos (youtube.com, youtu.be, music.youtube.com). Título do vídeo vem do YouTube pelo servidor; se falhar, mostra um nome genérico. A fila some quando a sala é encerrada.
+- Limites do YouTube: navegadores podem bloquear som automático até o primeiro toque (aparece o botão "▶ Toque para ouvir"); anúncios do YouTube podem tocar.
+
 ## Parâmetros ajustáveis
 
 | Parâmetro | Valor | Onde |
@@ -169,4 +181,5 @@ Regras do pedido, mais as decisões abaixo (todas combinadas antes de implementa
 | Máximo de salas simultâneas | 1000 | `RoomManager.maxRooms` |
 | Limite de eventos por socket | 30 por 10 s | variável `RATE_LIMIT_MAX` |
 | Janela de denúncia de UNO | 3 s | `UNO_WINDOW_MS` em `packages/shared` |
+| Fila do BarTube / intervalo entre ações | 25 itens / 0,7 s | `MEDIA_QUEUE_MAX`, `MEDIA_COOLDOWN_MS` em `packages/shared` |
 | Remoção de jogador desconectado | 60 s | `REMOVE_AFTER_MS` (teste: variável `DISCONNECT_REMOVE_MS`) |

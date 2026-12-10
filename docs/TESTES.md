@@ -55,3 +55,11 @@ Use janelas anônimas/navegadores diferentes (a sessão fica no `localStorage`).
 
 ## Provocações com animação própria (v6.2)
 Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gargalha segurando a barriga; 😡 dá socos na mesa; 👏 bate palmas; 😭 chora com as mãos no rosto; 🔥 levanta os punhos; 🍺 pega o copo da mesa, bebe um gole e devolve; 👉 aponta o braço para o alvo escolhido (ou para a mesa, se for "Todos"). O molde feminino tem busto à frente do tronco.
+
+## BarTube (v7)
+1. Entre numa sala (UNO ou Presidente) com dois navegadores. Clique no computador no canto superior esquerdo da mesa: abre a janela BarTube.
+2. Cole um link de vídeo do YouTube e clique em "＋ Fila": o player aparece no canto superior direito nos dois navegadores. Um link inválido mostra erro.
+3. No segundo navegador, cole outro link e uma playlist: a fila aparece igual nos dois.
+4. Quando o vídeo acaba, o próximo começa sozinho. "Próximo" e "Parar tudo" funcionam em qualquer navegador.
+5. Teste: minimizar a janela (botão –, vira 💻), arrastar o player pelo cabeçalho, ⛶ tela cheia, 🔊 mudo (só em quem clicou), ▫ diminuir.
+6. Se o som não começar, toque em "▶ Toque para ouvir".

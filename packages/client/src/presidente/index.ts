@@ -49,6 +49,11 @@ export class PresTableController {
   private lastView: PresView | null = null;
   private latest: { view: PresView; seats: TableSeatInfo[] } | null = null;
   private seatsKey = '';
+  private callbacks: { onComputer(): void };
+
+  constructor(callbacks: { onComputer(): void }) {
+    this.callbacks = callbacks;
+  }
 
   get unavailable(): boolean {
     return this.failed;
@@ -95,7 +100,7 @@ export class PresTableController {
     this.loading = true;
     try {
       const mod = await import('./PresScene.ts');
-      this.handle = mod.createPresTable(this.host);
+      this.handle = mod.createPresTable(this.host, this.callbacks.onComputer);
       if (this.latest) this.handle.apply(this.latest.view, this.latest.seats, []);
     } catch (e) {
       this.failed = true;

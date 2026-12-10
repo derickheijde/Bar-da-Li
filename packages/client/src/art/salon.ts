@@ -1,5 +1,5 @@
 import type { Painter } from './painter.ts';
-import { PAL, drawBottle, drawChair, drawFloor, drawLogo, drawMug, drawPlant, drawStool, drawTable, lcg } from './props.ts';
+import { PAL, drawBottle, drawChair, drawFloor, drawLogo, drawMug, drawOldComputer, drawPlant, drawStool, drawTable, lcg } from './props.ts';
 
 /** Salão do bar: tela inicial. Desenho original, inspirado num boteco brasileiro. */
 export const SALON_W = 800;
@@ -168,6 +168,7 @@ export function drawSalon(p: Painter): void {
   p.circle(408, 94, 5, 0x1c1c1c);
   p.line(406, 92, 404, 88, 2, 0xffffff);
   p.line(410, 92, 413, 88, 2, 0xffffff);
+  drawOldComputer(p, 432, 78, 66); // o computador do BarTube (aqui só enfeita)
   drawMug(p, 520, 94, 0.9);
   drawMug(p, 560, 94, 0.9);
   drawBottle(p, 610, 94, 0.7);

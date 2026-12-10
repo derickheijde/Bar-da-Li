@@ -215,3 +215,50 @@ export function drawStool(p: Painter, cx: number, cy: number, r = 15): void {
   p.circle(cx, cy, r - 4, 0xa85d2c);
   p.circle(cx - 3, cy - 3, 3, 0xc98450, 0.8);
 }
+
+/**
+ * Computador antigo visto de cima (monitor de tubo, teclado e mouse), de frente para baixo.
+ * (x, y) é o canto superior esquerdo; `w` é a largura (a altura é cerca de 64% disso).
+ */
+export function drawOldComputer(p: Painter, x: number, y: number, w = 100, glow = false): void {
+  const s = w / 100;
+  const X = (v: number) => x + v * s;
+  const Y = (v: number) => y + v * s;
+  const O = PAL.outline;
+  // luz da tela caindo no tampo
+  if (glow) p.ellipse(X(48), Y(48), 96 * s, 36 * s, 0x7fe9ff, 0.28);
+  p.rect(X(8), Y(6), 90 * s, 62 * s, 0x000000, 0.22); // sombra
+  // parte de trás do tubo
+  p.rrect(X(20), Y(0), 60 * s, 24 * s, 6 * s, O);
+  p.rrect(X(22), Y(2), 56 * s, 21 * s, 5 * s, 0xcdc2a2);
+  for (let i = 0; i < 5; i++) p.rect(X(30 + i * 9), Y(6), 5 * s, 2 * s, 0x9a8f72); // grelhas
+  p.rect(X(24), Y(4), 52 * s, 2 * s, 0xe9e0c6, 0.7);
+  // moldura frontal do monitor
+  p.rrect(X(6), Y(16), 88 * s, 28 * s, 4 * s, O);
+  p.rrect(X(8), Y(18), 84 * s, 24 * s, 3 * s, 0xe6dcc0);
+  p.rect(X(10), Y(19), 80 * s, 3 * s, 0xf6efdb); // luz no topo
+  p.rect(X(10), Y(38), 80 * s, 3 * s, 0xbfb394); // sombra na frente
+  p.rect(X(14), Y(40), 72 * s, 2 * s, glow ? 0x7fe9ff : 0x6f7f86); // a borda da tela, brilhando
+  p.circle(X(84), Y(36), 1.6 * s, glow ? 0x59f08a : 0x7a7a6a); // luzinha de ligado
+  // teclado
+  p.rrect(X(12), Y(48), 64 * s, 16 * s, 3 * s, O);
+  p.rrect(X(14), Y(50), 60 * s, 12 * s, 2 * s, 0xd8cdb0);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 11; c++) p.rect(X(16 + c * 5.2), Y(52 + r * 3.6), 3.6 * s, 2.4 * s, r === 2 && c > 2 && c < 8 ? 0xf1ead6 : 0xa89d80);
+  }
+  // mouse e fio
+  p.line(X(86), Y(48), X(86), Y(44), 1.2 * s, O);
+  p.rrect(X(81), Y(49), 10 * s, 14 * s, 4 * s, O);
+  p.rrect(X(82.5), Y(50.5), 7 * s, 11 * s, 3 * s, 0xd8cdb0);
+  p.line(X(86), Y(51), X(86), Y(56), 1 * s, O);
+}
+
+/** Pedaço de balcão de madeira (canto da mesa de jogo) com o computador em cima. */
+export function drawCounterWithComputer(p: Painter, x: number, y: number, w: number, h: number, glow = false): void {
+  p.rect(x + 3, y + 4, w, h, 0x000000, 0.25);
+  p.rect(x, y, w, h, 0x4a2710);
+  p.rect(x + 3, y + 3, w - 6, h - 6, 0x8a4a22);
+  p.rect(x + 3, y + 3, w - 6, 5, 0xa85d2c);
+  for (let i = x + 36; i < x + w - 10; i += 38) p.rect(i, y + 9, 1, h - 16, 0x6e3b17, 0.6);
+  drawOldComputer(p, x + (w - 104) / 2, y + (h - 66) / 2 + 2, 104, glow);
+}

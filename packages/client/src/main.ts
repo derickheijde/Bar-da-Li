@@ -45,6 +45,7 @@ import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
 import { emotePanelFor } from './character/emotePanel.ts';
 import type { EmoteCtx } from './character/emotePanel.ts';
+import { BarTube } from './media/bartube.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -114,10 +115,20 @@ const table = new TableController({
     state.showHistory = true;
     render();
   },
+  onComputer: () => bartube.open(),
 });
 
 /** Mesa gráfica do Presidente (Phaser): criada uma vez, como a do UNO. */
-const presTable = new PresTableController();
+const presTable = new PresTableController({ onComputer: () => bartube.open() });
+
+/** BarTube: vídeo compartilhado da sala (janelas ficam fora da tela redesenhada). */
+const bartube = new BarTube();
+const mediaApi = {
+  add: (url: string) => api.mediaAdd(url),
+  next: (uid: number) => api.mediaNext(uid),
+  stop: () => api.mediaStop(),
+  ended: (uid: number) => api.mediaEnded(uid),
+};
 
 const GAME_TITLES: Record<GameId, { name: string; tagline: string }> = {
   uno: { name: GAME_NAME, tagline: 'Cartas, cerveja gelada e a velha rivalidade da mesa.' },
@@ -159,9 +170,11 @@ function enterRoom(payload: JoinedPayload): void {
   saveSession(payload.session);
   saveNickname(state.nickname);
   setUrlForRoom(payload.room.code);
+  bartube.attach(mediaApi);
 }
 
 function leaveToHome(notice: string | null): void {
+  bartube.detach();
   clearSession();
   state.session = null;
   state.room = null;
@@ -1217,6 +1230,8 @@ socket.on('pres:state', (view) => {
   render();
 });
 
+socket.on('media:state', (s) => bartube.onState(s));
+
 socket.on('table:emote', (e) => {
   if (!state.session) return;
   if (state.room?.gameId === 'presidente') presTable.emote(e);
@@ -1225,6 +1240,7 @@ socket.on('table:emote', (e) => {
 
 socket.on('session:replaced', () => {
   // Não apagamos o token salvo: ele agora pertence à outra aba.
+  bartube.detach();
   state.session = null;
   state.room = null;
   state.game = null;

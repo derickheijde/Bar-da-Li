@@ -8,6 +8,9 @@
 export const TABLE_W = 800;
 export const TABLE_H = 520;
 
+/** Canto do balcão com o computador (BarTube): desenho e área clicável. */
+export const COMPUTER = { x: 8, y: 10, w: 132, h: 84 } as const;
+
 export interface Point {
   x: number;
   y: number;

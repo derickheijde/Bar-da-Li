@@ -9,7 +9,7 @@ import type { PoseKind } from '../art/pose.ts';
 import type { Reaction } from './reactions.ts';
 import { drawTableBackdrop } from '../art/tableArt.ts';
 import type { TableCue } from './cues.ts';
-import { TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
+import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
 import type { Seat } from './layout.ts';
 import { CARD_COLORS, cardSymbol, describeCue } from './symbols.ts';
 
@@ -25,6 +25,8 @@ export interface TableSeatInfo {
 export interface TableCallbacks {
   onDraw(): void;
   onHistory(): void;
+  /** Toque no computador do canto (abre o BarTube). */
+  onComputer(): void;
 }
 
 export interface TableHandle {
@@ -343,6 +345,10 @@ class TableScene extends Phaser.Scene {
     discardZone.setInteractive({ useHandCursor: true });
     discardZone.on('pointerup', () => this.callbacks.onHistory());
     this.dyn.add(discardZone);
+    const pcZone = this.add.zone(COMPUTER.x + COMPUTER.w / 2, COMPUTER.y + COMPUTER.h / 2, COMPUTER.w, COMPUTER.h);
+    pcZone.setInteractive({ useHandCursor: true });
+    pcZone.on('pointerup', () => this.callbacks.onComputer());
+    this.dyn.add(pcZone);
 
     if (view.pending) {
       const bx = DRAW_PILE.x;

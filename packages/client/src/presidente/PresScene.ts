@@ -7,7 +7,7 @@ import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import { drawTableBackdrop } from '../art/tableArt.ts';
-import { TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from '../table/layout.ts';
+import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from '../table/layout.ts';
 import type { Seat } from '../table/layout.ts';
 import type { TableSeatInfo } from '../table/TableScene.ts';
 import { isRedCard, pcardLabel } from './cards.ts';
@@ -40,8 +40,11 @@ class PresScene extends Phaser.Scene {
   private ready = false;
   private queued: Array<() => void> = [];
 
-  constructor() {
+  private onComputer: () => void;
+
+  constructor(onComputer: () => void = () => {}) {
     super('presidente');
+    this.onComputer = onComputer;
   }
 
   create(): void {
@@ -49,6 +52,9 @@ class PresScene extends Phaser.Scene {
     this.chars = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
+    const pc = this.add.zone(COMPUTER.x + COMPUTER.w / 2, COMPUTER.y + COMPUTER.h / 2, COMPUTER.w, COMPUTER.h);
+    pc.setInteractive({ useHandCursor: true });
+    pc.on('pointerup', () => this.onComputer());
     this.ready = true;
     for (const job of this.queued.splice(0)) job();
   }
@@ -424,8 +430,8 @@ class PresScene extends Phaser.Scene {
 }
 
 /** Cria o jogo Phaser da mesa do Presidente dentro de `host`. */
-export function createPresTable(host: HTMLElement): PresTableHandle {
-  const scene = new PresScene();
+export function createPresTable(host: HTMLElement, onComputer: () => void = () => {}): PresTableHandle {
+  const scene = new PresScene(onComputer);
   const game = new Phaser.Game({
     type: Phaser.CANVAS,
     parent: host,
