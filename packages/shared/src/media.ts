@@ -55,14 +55,23 @@ const LIST_ID = /^[A-Za-z0-9_-]{13,64}$/;
  * Um link de vídeo que também traz `list=` vale como vídeo único (como nos bots de música).
  * Devolve null para qualquer outra coisa.
  */
+interface ParsedUrl {
+  protocol: string;
+  hostname: string;
+  pathname: string;
+  searchParams: { get(name: string): string | null };
+}
+
 export function parseMediaLink(raw: unknown): MediaRef | null {
   if (typeof raw !== 'string') return null;
   let text = raw.trim();
   if (text.length === 0 || text.length > MEDIA_LINK_MAX || /\s/.test(text)) return null;
   if (!/^https?:\/\//i.test(text)) text = `https://${text}`;
-  let url: URL;
+  // `URL` existe no Node e no navegador; este pacote não carrega os tipos de nenhum dos dois.
+  const UrlCtor = (globalThis as unknown as { URL: new (s: string) => ParsedUrl }).URL;
+  let url: ParsedUrl;
   try {
-    url = new URL(text);
+    url = new UrlCtor(text);
   } catch {
     return null;
   }
