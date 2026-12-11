@@ -13,6 +13,7 @@ export class HubController {
   private view: HallView | null = null;
   private meId: string | null = null;
   private positions: HallPos[] = [];
+  private speaking: string[] = [];
   private starting = false;
   private failed = false;
   private callbacks: HubCallbacks;
@@ -47,6 +48,12 @@ export class HubController {
     this.handle?.emote(e);
   }
 
+  /** Quem está falando na voz (anel no boneco). */
+  setSpeaking(ids: string[]): void {
+    this.speaking = ids;
+    this.handle?.setSpeaking(ids);
+  }
+
   /** Garante que o salão esteja rodando (chamado a cada redesenho enquanto a tela de salão está aberta). */
   start(): void {
     if (this.handle || this.starting || this.failed) return;
@@ -58,6 +65,7 @@ export class HubController {
         this.handle = mod.createHub(this.host, this.callbacks);
         this.handle.update(this.view, this.meId);
         this.handle.setPositions(this.positions);
+        this.handle.setSpeaking(this.speaking);
       })
       .catch((e: unknown) => {
         this.failed = true;

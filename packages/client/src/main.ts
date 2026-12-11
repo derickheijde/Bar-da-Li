@@ -12,7 +12,7 @@ import {
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Appearance, Card, Color, GameId, GameView, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
+import type { Appearance, Card, Color, GameId, GameView, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
@@ -47,6 +47,7 @@ import { characterEditor, characterThumb } from './character/editor.ts';
 import { emotePanelFor } from './character/emotePanel.ts';
 import type { EmoteCtx } from './character/emotePanel.ts';
 import { BarTube } from './media/bartube.ts';
+import { VoiceChat } from './voice/voice.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -138,6 +139,24 @@ const mediaApi = {
   ended: (uid: number) => api.mediaEnded(uid),
 };
 
+/** Chat de voz do salão (painel no <body>, como o BarTube). */
+const voice = new VoiceChat();
+const voiceApi = {
+  join: () => api.voiceJoin(),
+  leave: () => api.voiceLeave(),
+  signal: (to: string, data: VoiceSignal) => api.voiceSignal(to, data),
+};
+function attachVoice(): void {
+  const me = state.hallSession?.memberId;
+  if (!me) return;
+  voice.attach(
+    voiceApi,
+    me,
+    (id) => state.hall?.members.find((m) => m.id === id)?.nickname ?? '?',
+    (ids) => hub.setSpeaking(ids),
+  );
+}
+
 const GAME_TITLES: Record<GameId, { name: string; tagline: string }> = {
   uno: { name: GAME_NAME, tagline: 'Cartas, cerveja gelada e a velha rivalidade da mesa.' },
   presidente: { name: PRESIDENTE_NAME, tagline: 'Cubra a mesa, suba de cargo e brinde no fim.' },
@@ -206,11 +225,13 @@ function enterHall(payload: HallJoinedPayload): void {
   if (payload.table) enterRoom(payload.table);
   else resetTable();
   bartube.attach(mediaApi);
+  attachVoice();
 }
 
 /** Volta para a entrada (saiu do salão, sessão expirou…). */
 function leaveToHome(notice: string | null): void {
   bartube.detach();
+  voice.detach();
   clearSession();
   resetTable();
   state.hallSession = null;
@@ -1338,6 +1359,7 @@ socket.on('hall:update', (view) => {
     return;
   }
   state.hall = view;
+  voice.refresh();
   render();
 });
 
@@ -1346,6 +1368,10 @@ socket.on('hall:moves', (list) => hub.setPositions(list));
 socket.on('hall:emote', (e) => hub.emote(e));
 
 socket.on('media:state', (s) => bartube.onState(s));
+
+socket.on('voice:state', (ids) => voice.onState(ids));
+
+socket.on('voice:signal', (m) => void voice.onSignal(m.from, m.data));
 
 socket.on('table:emote', (e) => {
   if (!state.session) return;
@@ -1356,6 +1382,7 @@ socket.on('table:emote', (e) => {
 socket.on('session:replaced', () => {
   // Não apagamos o token salvo: ele agora pertence à outra aba.
   bartube.detach();
+  voice.detach();
   resetTable();
   state.hallSession = null;
   state.hall = null;

@@ -344,11 +344,15 @@ describe('salão (integração real)', () => {
     game: GameView | null = null;
     moves: HallPos[] = [];
     emote: EmotePayload | null = null;
+    voice: string[] = [];
+    signals: Array<{ from: string; data: unknown }> = [];
     constructor() {
       this.socket = io(url, { transports: ['websocket'], forceNew: true });
       this.socket.on('hall:moves', (m: HallPos[]) => (this.moves = m));
       this.socket.on('hall:emote', (e: EmotePayload) => (this.emote = e));
       this.socket.on('hall:update', (h: HallView) => (this.hall = h));
+      this.socket.on('voice:state', (ids: string[]) => (this.voice = ids));
+      this.socket.on('voice:signal', (s: { from: string; data: unknown }) => this.signals.push(s));
       this.socket.on('media:state', (m: MediaState) => (this.media = m));
       this.socket.on('game:state', (v: GameView) => (this.game = v));
     }
@@ -500,6 +504,42 @@ describe('salão (integração real)', () => {
     } finally {
       a.socket.close();
       b.socket.close();
+    }
+  });
+
+  it('voz: entra, recebe a lista, sinais só passam entre quem está na voz', async () => {
+    const a = new Guest();
+    const b = new Guest();
+    const c = new Guest();
+    try {
+      await Promise.all([a.ready(), b.ready(), c.ready()]);
+      const made = await a.call<HallJoinedPayload>('hall:create', { nickname: 'Ana' });
+      assert.ok(made.ok);
+      const jb = await b.call<HallJoinedPayload>('hall:join', { code: made.hall.code, nickname: 'Bia' });
+      const jc = await c.call<HallJoinedPayload>('hall:join', { code: made.hall.code, nickname: 'Cai' });
+      assert.ok(jb.ok && jc.ok);
+      const ra = await a.call<{ iceServers: unknown[]; peers: string[] }>('voice:join');
+      assert.ok(ra.ok && ra.peers.length === 0 && ra.iceServers.length > 0);
+      const rb = await b.call<{ iceServers: unknown[]; peers: string[] }>('voice:join');
+      assert.ok(rb.ok && rb.peers.length === 1 && rb.peers[0] === made.session.memberId);
+      await sleep(150);
+      assert.equal(c.voice.length, 2, 'quem está no salão vê quem está na voz');
+      const offer = { sdp: { type: 'offer', sdp: 'v=0' } };
+      b.socket.emit('voice:signal', { to: made.session.memberId, data: offer });
+      c.socket.emit('voice:signal', { to: made.session.memberId, data: offer }); // Cai não está na voz
+      b.socket.emit('voice:signal', { to: jc.session.memberId, data: offer }); // Cai não está na voz
+      b.socket.emit('voice:signal', { to: made.session.memberId, data: { sdp: { type: 'x', sdp: 'v=0' } } }); // inválido
+      await sleep(200);
+      assert.equal(a.signals.length, 1);
+      assert.equal(a.signals[0]?.from, jb.session.memberId);
+      assert.equal(c.signals.length, 0);
+      assert.ok((await b.call('voice:leave')).ok);
+      await sleep(150);
+      assert.deepEqual(a.voice, [made.session.memberId]);
+    } finally {
+      a.socket.close();
+      b.socket.close();
+      c.socket.close();
     }
   });
 });

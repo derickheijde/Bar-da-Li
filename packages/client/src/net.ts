@@ -11,6 +11,8 @@ import type {
   HallSession,
   JoinedPayload,
   ServerToClientEvents,
+  VoiceIceServer,
+  VoiceSignal,
 } from '@boteco/shared';
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -84,6 +86,11 @@ export const api = {
     socket.emit('hall:move', { x, y });
   },
   hallEmote: (emoji: string, toId: string | null) => request(() => t().emitWithAck('hall:emote', { emoji, toId })),
+  voiceJoin: () => request<{ iceServers: VoiceIceServer[]; peers: string[] }>(() => t().emitWithAck('voice:join')),
+  voiceLeave: () => request(() => t().emitWithAck('voice:leave')),
+  voiceSignal: (to: string, data: VoiceSignal) => {
+    socket.emit('voice:signal', { to, data });
+  },
   hallLook: (look: Appearance) => request(() => t().emitWithAck('hall:look', { look })),
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),

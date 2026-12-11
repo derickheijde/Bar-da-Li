@@ -121,6 +121,7 @@ import type { PresView } from './presidente.ts';
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
 import type { HallJoinedPayload, HallPos, HallView } from './hall.ts';
+import type { VoiceIceServer, VoiceSignal } from './voice.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -149,6 +150,11 @@ export interface ClientToServerEvents {
   'hall:sit': (payload: { table: number; gameId?: GameId }, ack: (res: Ack<JoinedPayload>) => void) => void;
   /** Salão: informa onde o seu boneco está (até ~10 vezes por segundo). O servidor confere colisão e velocidade. */
   'hall:move': (payload: { x: number; y: number }) => void;
+  /** Voz: entra no chat de voz do salão. Devolve os servidores de rede e quem já está na voz (você liga para eles). */
+  'voice:join': (ack: (res: Ack<{ iceServers: VoiceIceServer[]; peers: string[] }>) => void) => void;
+  'voice:leave': (ack: (res: Ack) => void) => void;
+  /** Voz: repassa a `to` (alguém do salão que está na voz) o que é preciso para conectar o áudio. */
+  'voice:signal': (payload: { to: string; data: VoiceSignal }) => void;
   /** Salão: provocação em emoji (para alguém do salão ou para todos). */
   'hall:emote': (payload: { emoji: string; toId?: string | null }, ack: (res: Ack) => void) => void;
   /** Salão: troca o seu personagem (vale também na mesa, se a partida ainda não começou). */
@@ -196,6 +202,10 @@ export interface ServerToClientEvents {
   'pres:state': (view: PresView) => void;
   /** Estado da fila do BarTube (enviado a quem entra e a cada mudança). */
   'media:state': (state: MediaState) => void;
+  /** Quem está no chat de voz (ids de quem está no salão). */
+  'voice:state': (ids: string[]) => void;
+  /** Sinal de conexão de voz vindo de `from`. */
+  'voice:signal': (payload: { from: string; data: VoiceSignal }) => void;
   /** Alguém fez uma provocação em emoji no salão (os ids são de quem está no salão). */
   'hall:emote': (e: EmotePayload) => void;
   /** Alguém fez uma provocação em emoji. */

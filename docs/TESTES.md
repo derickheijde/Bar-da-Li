@@ -85,3 +85,10 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 2. O boneco faz a animação do emoji com um balão na cabeça. Com 👉 ele aponta para o alvo; com 🍺 bebe um gole.
 3. Com alvo: o emoji voa até a pessoa, que reage (😮/😠). Funciona também com quem está sentado numa mesa.
 4. Tocar rápido demais trava o botão por ~1,5 s.
+
+## Chat de voz (etapa 4)
+1. Duas pessoas no mesmo salão (dois aparelhos). Nas duas: "🎤 Entrar na voz" e permitir o microfone.
+2. Falar: a outra pessoa ouve; o ponto verde do painel e o anel em volta do boneco acendem.
+3. "Mudo" cala o seu microfone; 🔊/🔇 ao lado de um nome silencia só para você.
+4. Sentar numa mesa e começar um jogo: a voz continua. "Sair" ou sair do salão desliga o microfone.
+5. Três a seis pessoas: todas se ouvem. Se alguém aparecer com "⚠", a rede dele bloqueia conexão direta (veja TURN em REGRAS-DECIDIDAS).

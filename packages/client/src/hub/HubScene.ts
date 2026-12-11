@@ -27,6 +27,8 @@ export interface HubHandle {
   setPositions(list: HallPos[]): void;
   /** Alguém provocou (balão, animação e reação de quem foi provocado). */
   emote(e: EmotePayload): void;
+  /** Quem está falando na voz agora (anel em volta do boneco). */
+  setSpeaking(ids: string[]): void;
 }
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -53,6 +55,8 @@ class HubScene extends Phaser.Scene {
   private chars!: Phaser.GameObjects.Container;
   private cleanup: Array<() => void> = [];
   private clock = 0;
+  private speaking = new Set<string>();
+  private rings: Phaser.GameObjects.Graphics | null = null;
   private moves = new Map<string, { kind: PoseKind; since: number; until: number; aim?: { a: number; b: number } }>();
 
   constructor(callbacks: HubCallbacks) {
@@ -257,6 +261,27 @@ class HubScene extends Phaser.Scene {
     });
   }
 
+  setSpeaking(ids: string[]): void {
+    this.speaking = new Set(ids);
+  }
+
+  /** Anel pulsando em volta de quem está falando. */
+  private drawRings(time: number): void {
+    if (!this.rings) {
+      this.rings = this.add.graphics();
+      this.rings.setDepth(5);
+    }
+    const g = this.rings;
+    g.clear();
+    for (const id of this.speaking) {
+      const d = this.disp.get(id);
+      if (!d) continue;
+      const pulse = 1 + 0.12 * Math.sin(time / 120);
+      g.lineStyle(3, 0x7dff9a, 0.9);
+      g.strokeEllipse(d.x, d.y + 4, 40 * pulse, 18 * pulse);
+    }
+  }
+
   /** A cada quadro: anda, suaviza os outros e redesenha os personagens. */
   update(time: number, delta: number): void {
     const view = this.view;
@@ -330,6 +355,7 @@ class HubScene extends Phaser.Scene {
       const label = this.names.get(m.id);
       if (label) label.setPosition(d.x - (seatedNow ? pl.fx : 0) * 30, d.y - (seatedNow ? pl.fy * 30 : -26));
     });
+    this.drawRings(time);
   }
 }
 
@@ -347,5 +373,5 @@ export function createHub(host: HTMLElement, callbacks: HubCallbacks): HubHandle
     banner: false,
     scene,
   });
-  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e) };
+  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e), setSpeaking: (ids) => scene.setSpeaking(ids) };
 }

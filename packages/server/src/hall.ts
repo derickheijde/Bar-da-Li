@@ -46,6 +46,8 @@ export interface MemberRecord {
   fy: number;
   movedAt: number;
   lastEmoteAt: number;
+  /** Está no chat de voz do salão. */
+  inVoice: boolean;
 }
 
 export interface HallRecord {
@@ -178,6 +180,7 @@ export class HallManager {
     const entry = this.byToken.get(token);
     if (!entry || entry.member.socketId !== socketId) return null;
     entry.member.connected = false;
+    entry.member.inVoice = false; // sem conexão não há voz; ao voltar, entra de novo
     entry.member.socketId = null;
     entry.member.disconnectedAt = this.now();
     entry.hall.lastActivity = this.now();
@@ -310,6 +313,39 @@ export class HallManager {
     return { ok: true, value: { hall, emote: { fromId: member.id, toId: target, emoji, n: hall.emoteSeq } } };
   }
 
+  // ---------------------------------------------------------------- voz
+
+  /** Entra na voz. Devolve quem já estava (para quem entra ligar para eles). */
+  voiceJoin(token: unknown): Result<{ hall: HallRecord; member: MemberRecord; peers: string[] }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_HALL', 'Você não está em nenhum salão.');
+    const { hall, member } = entry;
+    const peers = hall.members.filter((m) => m.inVoice && m.connected && m.id !== member.id).map((m) => m.id);
+    member.inVoice = true;
+    hall.lastActivity = this.now();
+    return { ok: true, value: { hall, member, peers } };
+  }
+
+  voiceLeave(token: unknown): Result<{ hall: HallRecord }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_HALL', 'Você não está em nenhum salão.');
+    entry.member.inVoice = false;
+    return { ok: true, value: { hall: entry.hall } };
+  }
+
+  voiceIds(hall: HallRecord): string[] {
+    return hall.members.filter((m) => m.inVoice && m.connected).map((m) => m.id);
+  }
+
+  /** Quem deve receber um sinal de voz de `token` para `toId` (os dois precisam estar na voz, no mesmo salão). */
+  voiceTarget(token: unknown, toId: unknown): { from: MemberRecord; to: MemberRecord } | null {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry || !entry.member.inVoice || typeof toId !== 'string') return null;
+    const to = entry.hall.members.find((m) => m.id === toId);
+    if (!to || !to.inVoice || !to.connected || !to.socketId || to.id === entry.member.id) return null;
+    return { from: entry.member, to };
+  }
+
   // ---------------------------------------------------------------- manutenção
 
   /**
@@ -424,6 +460,7 @@ export class HallManager {
       fy: 1,
       movedAt: 0,
       lastEmoteAt: 0,
+      inVoice: false,
     };
     hall.members.push(member);
     hall.lastActivity = t;

@@ -201,3 +201,11 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 | Pessoas no salão / mesas | 6 / 5 | `HALL_MAX_MEMBERS`, `HALL_TABLE_COUNT` em `packages/shared` |
 | Tolerância de desconexão no salão / salão vazio | 2 min / 10 min | `HallManager` |
 | Remoção de jogador desconectado | 60 s | `REMOVE_AFTER_MS` (teste: variável `DISCONNECT_REMOVE_MS`) |
+
+## Chat de voz do salão (v8, etapa 4)
+- Voz **de todo o salão**: quem entra na voz ouve todos que também entraram, sentado ou andando, mesmo em mesa de jogo. Entrar é opcional ("🎤 Entrar na voz", painel no canto inferior esquerdo, que fica em qualquer tela do salão/jogo).
+- Tecnologia: WebRTC em malha (cada pessoa liga direto para as outras; máx. 6). O servidor só repassa os sinais de conexão (`voice:signal`) entre quem está na voz; o áudio **não passa pelo servidor**.
+- Controles: mudo do próprio microfone; "silenciar para mim" por pessoa; indicador de fala no painel e anel verde em volta do boneco no salão.
+- Microfone com cancelamento de eco, redução de ruído e ganho automático. Exige HTTPS (o Render já é).
+- Sair do salão, perder a conexão ou abrir em outra aba tira a pessoa da voz.
+- Rede: usa STUN gratuito do Google. Em algumas redes (4G corporativo, firewalls rígidos) a conexão direta falha; nesse caso configure um servidor TURN no Render com as variáveis `TURN_URLS` (lista separada por vírgula, ex. `turn:meu.servidor:3478`), `TURN_USERNAME` e `TURN_CREDENTIAL`.

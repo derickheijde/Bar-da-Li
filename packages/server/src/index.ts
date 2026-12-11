@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Server } from 'socket.io';
-import { isGameId } from '@boteco/shared';
+import { isGameId, parseVoiceSignal } from '@boteco/shared';
 import type { Socket } from 'socket.io';
 import type {
   Ack,
@@ -14,6 +14,7 @@ import type {
   GameId,
   HallJoinedPayload,
   JoinedPayload,
+  VoiceIceServer,
   MediaState,
   PresAction,
   ServerToClientEvents,
@@ -166,6 +167,18 @@ media.onChange = (code, state) => {
 
 const hallSigs = new Map<string, string>();
 
+/** Servidores de rede para o chat de voz: STUN público e, se configurado, TURN (variáveis TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL). */
+function iceServers(): VoiceIceServer[] {
+  const list: VoiceIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  const urls = (process.env.TURN_URLS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (urls.length > 0) list.push({ urls, username: process.env.TURN_USERNAME, credential: process.env.TURN_CREDENTIAL });
+  return list;
+}
+
+function broadcastVoice(hall: HallRecord): void {
+  io.to(hallChannel(hall.code)).emit('voice:state', halls.voiceIds(hall));
+}
+
 /** Salões em que alguém andou desde o último envio (as posições saem a ~10 por segundo). */
 const movedHalls = new Set<string>();
 
@@ -315,6 +328,7 @@ function bindHall(socket: GameSocket, hall: HallRecord, memberToken: string, mem
   void socket.join(hallChannel(hall.code));
   socket.emit('media:state', media.state(hall.code)); // quem entra já recebe o que está tocando
   socket.emit('hall:moves', halls.positions(hall));
+  socket.emit('voice:state', halls.voiceIds(hall));
   movedHalls.add(hall.code);
   return { session: { token: memberToken, memberId, code: hall.code }, hall: halls.view(hall), table };
 }
@@ -515,6 +529,45 @@ io.on('connection', (socket: GameSocket) => {
   });
 
   socket.on(
+    'voice:join',
+    guard((ack: unknown) => {
+      const token = hallTokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const res = halls.voiceJoin(token);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true, iceServers: iceServers(), peers: res.value.peers });
+      broadcastVoice(res.value.hall);
+    }),
+  );
+
+  socket.on(
+    'voice:leave',
+    guard((ack: unknown) => {
+      const token = hallTokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const res = halls.voiceLeave(token);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      broadcastVoice(res.value.hall);
+    }),
+  );
+
+  // Sinais de voz (ofertas e caminhos de rede) são vários e miúdos: limite próprio, fora do geral.
+  const voiceAllowed = makeLimiter(400, 10_000);
+  socket.on('voice:signal', (payload: { to?: unknown; data?: unknown }) => {
+    if (!voiceAllowed()) return;
+    try {
+      const token = hallTokenOf(socket);
+      const data = parseVoiceSignal(payload?.data);
+      const target = token && data ? halls.voiceTarget(token, payload?.to) : null;
+      if (!target || !data || !target.to.socketId) return;
+      io.to(target.to.socketId).emit('voice:signal', { from: target.from.id, data });
+    } catch (err) {
+      console.error('[erro no voice:signal]', err);
+    }
+  });
+
+  socket.on(
     'hall:emote',
     guard((payload: { emoji: unknown; toId?: unknown }, ack: unknown) => {
       const token = hallTokenOf(socket);
@@ -558,7 +611,10 @@ io.on('connection', (socket: GameSocket) => {
       void socket.leave(hallChannel(entry.hall.code));
       socket.data.hallToken = null;
       reply(ack, { ok: true });
-      if (res.value.hall) broadcastHall(res.value.hall);
+      if (res.value.hall) {
+        broadcastHall(res.value.hall);
+        broadcastVoice(res.value.hall);
+      }
       else media.clear(entry.hall.code);
     }),
   );
@@ -835,7 +891,10 @@ io.on('connection', (socket: GameSocket) => {
     const room = rooms.disconnect(socket.id);
     if (room) broadcast(room);
     const hall = halls.disconnect(socket.id);
-    if (hall) broadcastHall(hall);
+    if (hall) {
+      broadcastHall(hall);
+      broadcastVoice(hall);
+    }
   });
 });
 
@@ -863,7 +922,10 @@ const sweeper = setInterval(() => {
   }
   for (const code of sw.changed) {
     const hall = halls.get(code);
-    if (hall) broadcastHall(hall);
+    if (hall) {
+      broadcastHall(hall);
+      broadcastVoice(hall);
+    }
   }
   // Mesas que sumiram (sala descartada) ou mudaram sem aviso: mantém o salão em dia.
   for (const hall of halls.all()) {

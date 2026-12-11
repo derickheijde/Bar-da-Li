@@ -632,3 +632,24 @@ button.link {
 .table-panel { margin-top: 10px; }
 .table-panel h3 { margin: 10px 0 4px; }
 .modal.wide { width: min(560px, 94vw); max-height: 90vh; overflow-y: auto; }
+
+/* ---------- chat de voz do salão ---------- */
+.voice-panel {
+  position: fixed; left: 12px; bottom: 12px; z-index: 60; max-width: min(240px, calc(100vw - 24px));
+  background: #2a1608; color: #fff; border: 3px solid #5a3a1a; border-radius: 10px; padding: 8px 10px;
+  font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+}
+.voice-panel[hidden] { display: none; }
+.voice-title { font-weight: 700; letter-spacing: .5px; }
+.voice-who { opacity: .85; font-size: 12px; }
+.voice-row { display: flex; align-items: center; gap: 6px; }
+.voice-dot { width: 10px; height: 10px; border-radius: 50%; background: #6b5a48; flex: none; }
+.voice-row.speaking .voice-dot { background: #7dff9a; box-shadow: 0 0 6px #7dff9a; }
+.voice-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-st { opacity: .8; }
+.voice-mini { background: transparent; border: 0; color: inherit; cursor: pointer; font-size: 16px; padding: 2px 4px; }
+.voice-actions { display: flex; gap: 6px; }
+.voice-mic.off { background: #b3261e; }
+.voice-err { color: #ffb4a8; font-size: 12px; }
+@media (max-width: 640px) { .voice-panel { left: 6px; bottom: 6px; } }

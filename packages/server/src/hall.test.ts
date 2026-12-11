@@ -163,4 +163,27 @@ describe('salão', () => {
     assert.equal(halls.emote(a.member.token, '😏', 'fantasma').ok, false);
     assert.equal(halls.emote('x', '😏', null).ok, false);
   });
+
+  it('voz: entrar lista quem já está, sinal só entre quem está na voz, queda tira da voz', () => {
+    const { halls, enter } = setup();
+    const a = enter(null, 'Ana');
+    const b = enter(a.hall.code, 'Bia');
+    const c = enter(a.hall.code, 'Cai');
+    const ja = halls.voiceJoin(a.member.token);
+    assert.deepEqual(ja.ok && ja.value.peers, []);
+    const jb = halls.voiceJoin(b.member.token);
+    assert.deepEqual(jb.ok && jb.value.peers, [a.member.id]);
+    assert.ok(halls.voiceTarget(b.member.token, a.member.id));
+    assert.equal(halls.voiceTarget(b.member.token, c.member.id), null, 'Cai não está na voz');
+    assert.equal(halls.voiceTarget(c.member.token, a.member.id), null, 'Cai não entrou na voz');
+    assert.equal(halls.voiceTarget(b.member.token, b.member.id), null, 'não para si mesmo');
+    assert.equal(halls.voiceTarget(b.member.token, 'fantasma'), null);
+    assert.equal(halls.voiceJoin('x').ok, false);
+    assert.deepEqual(halls.voiceIds(a.hall).sort(), [a.member.id, b.member.id].sort());
+    halls.disconnect(b.sock);
+    assert.deepEqual(halls.voiceIds(a.hall), [a.member.id], 'desconectado sai da voz');
+    assert.equal(halls.voiceTarget(a.member.token, b.member.id), null);
+    halls.voiceLeave(a.member.token);
+    assert.deepEqual(halls.voiceIds(a.hall), []);
+  });
 });

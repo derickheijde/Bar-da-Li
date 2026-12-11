@@ -6,4 +6,5 @@ export * from './presidente.ts';
 export * from './character.ts';
 export * from './media.ts';
 export * from './hall.ts';
+export * from './voice.ts';
 export * from './hallmap.ts';
