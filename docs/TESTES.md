@@ -79,3 +79,9 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 3. Com dois navegadores, veja o outro boneco andando com os braços balançando.
 4. Toque numa mesa e sente: o boneco desliza até a cadeira. "Levantar da mesa" devolve ele para onde estava.
 5. Digitar no campo do BarTube ou do apelido não move o boneco.
+
+## Provocações no salão (v8, etapa 3)
+1. No salão, abaixo do desenho, aparece o painel de provocações (escolha "Todos" ou uma pessoa e toque num emoji).
+2. O boneco faz a animação do emoji com um balão na cabeça. Com 👉 ele aponta para o alvo; com 🍺 bebe um gole.
+3. Com alvo: o emoji voa até a pessoa, que reage (😮/😠). Funciona também com quem está sentado numa mesa.
+4. Tocar rápido demais trava o botão por ~1,5 s.

@@ -145,4 +145,22 @@ describe('salão', () => {
     const pos = halls.positions(a.hall);
     assert.equal(pos.length, 2);
   });
+
+  it('provocação no salão: valida emoji e alvo, respeita o intervalo e conta a sequência', () => {
+    const { halls, enter, advance } = setup();
+    const a = enter(null, 'Ana');
+    const b = enter(a.hall.code, 'Bia');
+    const r1 = halls.emote(a.member.token, '😏', b.member.id);
+    assert.ok(r1.ok);
+    assert.deepEqual(r1.ok && [r1.value.emote.fromId, r1.value.emote.toId, r1.value.emote.n], [a.member.id, b.member.id, 1]);
+    assert.equal(halls.emote(a.member.token, '😏', null).ok, false, 'intervalo');
+    advance(2000);
+    const r2 = halls.emote(a.member.token, '🍺', null);
+    assert.ok(r2.ok && r2.value.emote.toId === null && r2.value.emote.n === 2);
+    advance(2000);
+    assert.equal(halls.emote(a.member.token, '💩', null).ok, false, 'emoji fora da lista');
+    assert.equal(halls.emote(a.member.token, '😏', a.member.id).ok, false, 'não provoca a si mesmo');
+    assert.equal(halls.emote(a.member.token, '😏', 'fantasma').ok, false);
+    assert.equal(halls.emote('x', '😏', null).ok, false);
+  });
 });

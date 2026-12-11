@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { DEFAULT_LOOK } from '@boteco/shared';
-import type { HallMember, HallPos, HallView } from '@boteco/shared';
-import { drawCharacter } from '../art/character.ts';
+import type { EmotePayload, HallMember, HallPos, HallView } from '@boteco/shared';
+import { drawCharacter, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
-import { poseAt, restPose } from '../art/pose.ts';
+import { POSE_MS, poseAt, poseForEmote, restPose } from '../art/pose.ts';
+import type { PoseCtx, PoseKind } from '../art/pose.ts';
 import { SALON_COMPUTER, SALON_H, SALON_TABLES, SALON_W, drawSalon } from '../art/salon.ts';
 import { placements } from './placements.ts';
 import type { Placement } from './placements.ts';
@@ -24,6 +25,8 @@ export interface HubHandle {
   update(view: HallView | null, meId: string | null): void;
   /** Posições de todo mundo, como o servidor mandou. */
   setPositions(list: HallPos[]): void;
+  /** Alguém provocou (balão, animação e reação de quem foi provocado). */
+  emote(e: EmotePayload): void;
 }
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -49,6 +52,8 @@ class HubScene extends Phaser.Scene {
   private downAt: { x: number; y: number } | null = null;
   private chars!: Phaser.GameObjects.Container;
   private cleanup: Array<() => void> = [];
+  private clock = 0;
+  private moves = new Map<string, { kind: PoseKind; since: number; until: number; aim?: { a: number; b: number } }>();
 
   constructor(callbacks: HubCallbacks) {
     super('hub');
@@ -148,6 +153,61 @@ class HubScene extends Phaser.Scene {
     }
   }
 
+  private startMove(id: string, kind: PoseKind, aim?: { a: number; b: number }): void {
+    const dur = POSE_MS[kind] ?? 1500;
+    this.moves.set(id, { kind, since: this.clock, until: this.clock + dur, aim });
+  }
+
+  /** Provocação: quem provocou faz a animação do emoji; o alvo recebe o emoji voando e reage. */
+  emote(e: EmotePayload): void {
+    if (!this.ready) return;
+    const from = this.disp.get(e.fromId);
+    const to = e.toId ? this.disp.get(e.toId) : undefined;
+    let aim: { a: number; b: number } | undefined;
+    if (from) {
+      const goal = to ?? { x: from.x + from.fx * 60, y: from.y + from.fy * 60 };
+      aim = toLocal(from, from.fx, from.fy, goal);
+    }
+    this.startMove(e.fromId, poseForEmote(e.emoji), aim);
+    this.bubble(e.fromId, e.emoji);
+    if (from && to && e.toId && e.toId !== e.fromId) {
+      const proj = this.add.text(from.x, from.y, e.emoji, { fontFamily: FONT, fontSize: '26px' }).setOrigin(0.5);
+      this.chars.add(proj);
+      this.tweens.add({
+        targets: proj,
+        x: to.x,
+        y: to.y,
+        scale: 1.3,
+        duration: 420,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          proj.destroy();
+          this.startMove(e.toId!, 'hit');
+          this.bubble(e.toId!, e.emoji === '😭' || e.emoji === '👏' ? '🙄' : e.n % 2 === 0 ? '😠' : '😮');
+        },
+      });
+    }
+  }
+
+  /** Balão com um emoji acima da cabeça. */
+  private bubble(id: string, emoji: string): void {
+    const d = this.disp.get(id);
+    if (!d) return;
+    const x = Math.max(30, Math.min(SALON_W - 30, d.x));
+    const y = Math.max(40, d.y - 46);
+    const bg = this.add.graphics();
+    bg.fillStyle(0xfff8ea, 1);
+    bg.fillRoundedRect(-22, -22, 44, 40, 14);
+    bg.fillTriangle(-6, 16, 6, 16, 0, 26);
+    bg.lineStyle(2, 0x3a2410, 1);
+    bg.strokeRoundedRect(-22, -22, 44, 40, 14);
+    const label = this.add.text(0, -2, emoji, { fontFamily: FONT, fontSize: '26px' }).setOrigin(0.5);
+    const box = this.add.container(x, y, [bg, label]).setScale(0.2).setAlpha(0);
+    this.chars.add(box);
+    this.tweens.add({ targets: box, scale: 1, alpha: 1, duration: 200, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: box, alpha: 0, y: y - 12, delay: 1800, duration: 400, onComplete: () => box.destroy() });
+  }
+
   private meSeated(): boolean {
     const m = this.view?.members.find((x) => x.id === this.meId);
     return !!m && m.table !== null;
@@ -202,6 +262,7 @@ class HubScene extends Phaser.Scene {
     const view = this.view;
     if (!view || !this.ready) return;
     const dt = delta / 1000;
+    this.clock = time;
     this.placed = placements(view, this.server);
 
     // Seu boneco: só anda em pé; sentado, fica no assento.
@@ -247,7 +308,11 @@ class HubScene extends Phaser.Scene {
         }
       }
       const seatedNow = pl.seated && !d.moving;
-      const ctx = { rest: seatedNow ? 62 : 40, reach: 112, spread: 20 };
+      const ctx: PoseCtx = { rest: seatedNow ? 62 : 40, reach: 112, spread: 20 };
+      const mv = this.moves.get(m.id);
+      const live = mv && time < mv.until ? mv : null;
+      if (!live && mv) this.moves.delete(m.id);
+      if (live?.aim) ctx.aim = live.aim;
       g.clear();
       const painter = new GraphicsPainter(g);
       if (m.id === this.meId) painter.circle(d.x, d.y, 24, 0x7be08f, 0.28);
@@ -256,7 +321,7 @@ class HubScene extends Phaser.Scene {
         y: d.y,
         fx: d.fx,
         fy: d.fy,
-        pose: d.moving ? poseAt('walk', 0, time + i * 130, ctx) : restPose(ctx, time + i * 700),
+        pose: live ? poseAt(live.kind, time - live.since, time + i * 700, ctx) : d.moving ? poseAt('walk', 0, time + i * 130, ctx) : restPose(ctx, time + i * 700),
         ctx,
         cards: seatedNow ? pl.cards : 0,
         scale: CHAR_SCALE,
@@ -282,5 +347,5 @@ export function createHub(host: HTMLElement, callbacks: HubCallbacks): HubHandle
     banner: false,
     scene,
   });
-  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list) };
+  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e) };
 }

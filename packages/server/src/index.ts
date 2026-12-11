@@ -515,6 +515,18 @@ io.on('connection', (socket: GameSocket) => {
   });
 
   socket.on(
+    'hall:emote',
+    guard((payload: { emoji: unknown; toId?: unknown }, ack: unknown) => {
+      const token = hallTokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const res = halls.emote(token, payload?.emoji, payload?.toId);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      io.to(hallChannel(res.value.hall.code)).emit('hall:emote', res.value.emote);
+    }),
+  );
+
+  socket.on(
     'hall:look',
     guard((payload: { look: unknown }, ack: unknown) => {
       const token = hallTokenOf(socket);

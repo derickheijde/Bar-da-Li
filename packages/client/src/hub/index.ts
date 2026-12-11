@@ -1,5 +1,5 @@
 import { h } from '../dom.ts';
-import type { HallPos, HallView } from '@boteco/shared';
+import type { EmotePayload, HallPos, HallView } from '@boteco/shared';
 import type { HubCallbacks, HubHandle } from './HubScene.ts';
 
 /**
@@ -40,6 +40,11 @@ export class HubController {
   setPositions(list: HallPos[]): void {
     this.positions = list;
     this.handle?.setPositions(list);
+  }
+
+  /** Provocação no salão (só aparece se o desenho do salão estiver aberto). */
+  emote(e: EmotePayload): void {
+    this.handle?.emote(e);
   }
 
   /** Garante que o salão esteja rodando (chamado a cada redesenho enquanto a tela de salão está aberta). */

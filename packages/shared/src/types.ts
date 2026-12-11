@@ -149,6 +149,8 @@ export interface ClientToServerEvents {
   'hall:sit': (payload: { table: number; gameId?: GameId }, ack: (res: Ack<JoinedPayload>) => void) => void;
   /** Salão: informa onde o seu boneco está (até ~10 vezes por segundo). O servidor confere colisão e velocidade. */
   'hall:move': (payload: { x: number; y: number }) => void;
+  /** Salão: provocação em emoji (para alguém do salão ou para todos). */
+  'hall:emote': (payload: { emoji: string; toId?: string | null }, ack: (res: Ack) => void) => void;
   /** Salão: troca o seu personagem (vale também na mesa, se a partida ainda não começou). */
   'hall:look': (payload: { look: Appearance }, ack: (res: Ack) => void) => void;
   'room:create': (
@@ -194,6 +196,8 @@ export interface ServerToClientEvents {
   'pres:state': (view: PresView) => void;
   /** Estado da fila do BarTube (enviado a quem entra e a cada mudança). */
   'media:state': (state: MediaState) => void;
+  /** Alguém fez uma provocação em emoji no salão (os ids são de quem está no salão). */
+  'hall:emote': (e: EmotePayload) => void;
   /** Alguém fez uma provocação em emoji. */
   'table:emote': (e: EmotePayload) => void;
   /** Outra aba/dispositivo assumiu esta mesma sessão. */

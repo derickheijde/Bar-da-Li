@@ -10,7 +10,7 @@ import { createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { Ack, Color, GameView, HallJoinedPayload, HallPos, HallView, JoinedPayload, MediaState, PresView, RoomView } from '@boteco/shared';
+import type { Ack, Color, EmotePayload, GameView, HallJoinedPayload, HallPos, HallView, JoinedPayload, MediaState, PresView, RoomView } from '@boteco/shared';
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 let server: ChildProcess;
@@ -343,9 +343,11 @@ describe('salão (integração real)', () => {
     media: MediaState | null = null;
     game: GameView | null = null;
     moves: HallPos[] = [];
+    emote: EmotePayload | null = null;
     constructor() {
       this.socket = io(url, { transports: ['websocket'], forceNew: true });
       this.socket.on('hall:moves', (m: HallPos[]) => (this.moves = m));
+      this.socket.on('hall:emote', (e: EmotePayload) => (this.emote = e));
       this.socket.on('hall:update', (h: HallView) => (this.hall = h));
       this.socket.on('media:state', (m: MediaState) => (this.media = m));
       this.socket.on('game:state', (v: GameView) => (this.game = v));
@@ -471,6 +473,30 @@ describe('salão (integração real)', () => {
       a.socket.emit('hall:move', { x: start.x + 400, y: start.y });
       await sleep(300);
       assert.equal(a.moves.find((m) => m.id === made.session.memberId)!.x, start.x + 12, 'teletransporte voltou');
+    } finally {
+      a.socket.close();
+      b.socket.close();
+    }
+  });
+
+  it('provocação no salão chega a todos, inclusive a quem está sentado', async () => {
+    const a = new Guest();
+    const b = new Guest();
+    try {
+      await Promise.all([a.ready(), b.ready()]);
+      const made = await a.call<HallJoinedPayload>('hall:create', { nickname: 'Ana' });
+      assert.ok(made.ok);
+      const joined = await b.call<HallJoinedPayload>('hall:join', { code: made.hall.code, nickname: 'Bia' });
+      assert.ok(joined.ok);
+      assert.ok((await b.call('hall:sit', { table: 0, gameId: 'uno' })).ok);
+      const res = await a.call('hall:emote', { emoji: '😏', toId: joined.session.memberId });
+      assert.ok(res.ok, JSON.stringify(res));
+      await sleep(150);
+      assert.equal(b.emote?.emoji, '😏');
+      assert.equal(b.emote?.toId, joined.session.memberId);
+      assert.equal(a.emote?.fromId, made.session.memberId);
+      const bad = await a.call('hall:emote', { emoji: '💩' });
+      assert.equal(bad.ok, false);
     } finally {
       a.socket.close();
       b.socket.close();

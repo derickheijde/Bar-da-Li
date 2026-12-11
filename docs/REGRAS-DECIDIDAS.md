@@ -184,7 +184,8 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - **BarTube é do salão:** a fila toca para todos, sentados ou não, e **não para quando uma partida começa**. Quem entra depois recebe o que está tocando. O computador está no balcão do salão e no canto da mesa de jogo.
 - **Reconexão:** recarregar a página volta ao salão e à mesa (mão incluída). Quem fica 2 min desconectado sai do salão; salão sem ninguém por 10 min some, com a fila.
 - **Andar (etapa 2):** quem está em pé anda pelo salão com as setas ou WASD, ou tocando/clicando no chão (o boneco acha o caminho desviando dos móveis). Mesas com cadeiras, balcão, banquetas, cardápio, lixeira, plantas, caixote e banheiro bloqueiam. O servidor confere cada passo (chão livre e velocidade máxima de 150 px/s); passo inválido volta o boneco para a posição certa. Quem senta vai deslizando até o assento; quem levanta volta ao ponto onde estava em pé. Os outros bonecos aparecem andando (braços balançando).
-- Banheiro: a porta fica fechada para quem anda (por enquanto). Provocações no salão: etapa 3. Chat de voz: etapa 4.
+- **Provocações no salão (etapa 3):** o mesmo painel de emojis do jogo (😏 🤣 😡 👏 😭 🔥 🍺 👉), com alvo "Todos" ou uma pessoa do salão, para quem está em pé ou sentado. Balão sobre a cabeça, animação própria de cada emoji (🍺 bebe, 👏 bate palmas, 👉 aponta para o alvo), emoji voando até o alvo, que reage. Intervalo de 1,5 s por pessoa; só os emojis da lista. Dentro da partida, as provocações continuam as da mesa.
+- Banheiro: a porta fica fechada para quem anda (por enquanto). Chat de voz: etapa 4.
 
 ## Parâmetros ajustáveis
 

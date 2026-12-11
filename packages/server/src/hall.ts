@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
+  EMOTE_COOLDOWN_MS,
   HALL_MAX_MEMBERS,
   HALL_SPAWNS,
   HALL_SPEED,
@@ -8,13 +9,14 @@ import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   hallWalkable,
+  isEmote,
   isGameId,
   normalizeRoomCode,
   parseAppearance,
   randomAppearance,
   validateNickname,
 } from '@boteco/shared';
-import type { Appearance, ErrorCode, HallMember, HallPos, HallTable, HallView } from '@boteco/shared';
+import type { Appearance, EmotePayload, ErrorCode, HallMember, HallPos, HallTable, HallView } from '@boteco/shared';
 import type { PlayerRecord, Result, RoomManager, RoomRecord } from './rooms.ts';
 
 /**
@@ -43,6 +45,7 @@ export interface MemberRecord {
   fx: number;
   fy: number;
   movedAt: number;
+  lastEmoteAt: number;
 }
 
 export interface HallRecord {
@@ -53,6 +56,8 @@ export interface HallRecord {
   tables: Array<string | null>;
   createdAt: number;
   lastActivity: number;
+  /** Contador das provocações do salão. */
+  emoteSeq: number;
 }
 
 export interface HallManagerOptions {
@@ -121,6 +126,7 @@ export class HallManager {
       tables: Array.from({ length: HALL_TABLE_COUNT }, () => null),
       createdAt: t,
       lastActivity: t,
+      emoteSeq: 0,
     };
     this.halls.set(hall.code, hall);
     const member = this.addMember(hall, nick.value, socketId, look);
@@ -284,6 +290,26 @@ export class HallManager {
     return hall.members.map((m) => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), fx: Math.round(m.fx * 100) / 100, fy: Math.round(m.fy * 100) / 100 }));
   }
 
+  /** Valida uma provocação em emoji no salão e devolve o que deve ser enviado a todos. */
+  emote(token: unknown, emoji: unknown, toId: unknown): Result<{ hall: HallRecord; emote: EmotePayload }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_HALL', 'Você não está em nenhum salão.');
+    const { hall, member } = entry;
+    if (!isEmote(emoji)) return fail('INVALID_EMOTE', 'Emoji não permitido.');
+    let target: string | null = null;
+    if (toId !== undefined && toId !== null) {
+      const t = typeof toId === 'string' ? hall.members.find((m) => m.id === toId) : undefined;
+      if (!t || t.id === member.id) return fail('INVALID_EMOTE', 'Alvo inválido.');
+      target = t.id;
+    }
+    const now = this.now();
+    if (now - member.lastEmoteAt < EMOTE_COOLDOWN_MS) return fail('RATE_LIMITED', 'Calma! Espere um instante para provocar de novo.');
+    member.lastEmoteAt = now;
+    hall.lastActivity = now;
+    hall.emoteSeq += 1;
+    return { ok: true, value: { hall, emote: { fromId: member.id, toId: target, emoji, n: hall.emoteSeq } } };
+  }
+
   // ---------------------------------------------------------------- manutenção
 
   /**
@@ -397,6 +423,7 @@ export class HallManager {
       fx: 0,
       fy: 1,
       movedAt: 0,
+      lastEmoteAt: 0,
     };
     hall.members.push(member);
     hall.lastActivity = t;

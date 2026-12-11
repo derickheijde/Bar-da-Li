@@ -83,6 +83,7 @@ export const api = {
   hallMove: (x: number, y: number) => {
     socket.emit('hall:move', { x, y });
   },
+  hallEmote: (emoji: string, toId: string | null) => request(() => t().emitWithAck('hall:emote', { emoji, toId })),
   hallLook: (look: Appearance) => request(() => t().emitWithAck('hall:look', { look })),
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),

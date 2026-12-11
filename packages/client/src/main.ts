@@ -84,6 +84,9 @@ const state = {
   /** Provocações: quem é o alvo escolhido (null = todos) e até quando o botão fica travado. */
   emoteTarget: null as string | null,
   emoteLockUntil: 0,
+  /** Provocações no salão: alvo (id de quem está no salão) e travamento do botão. */
+  hallEmoteTarget: null as string | null,
+  hallEmoteLockUntil: 0,
   code: '',
   error: null as string | null,
   notice: null as string | null,
@@ -445,6 +448,7 @@ function hallScreen(hall: HallView): HTMLElement {
       { class: hub.unavailable ? 'table-buttons' : 'sr-only', 'aria-label': 'Mesas do salão' },
       ...[1, 2, 3, 4, 5].map((id) => h('button', { type: 'button', class: 'secondary', onClick: pick(id) }, `Mesa ${id}`)),
     ),
+    emotePanelFor(hall.members.map((m) => m.id), meId ?? '', (id) => hall.members.find((m) => m.id === id)?.nickname ?? '?', hallEmoteCtx()),
     state.room && tablePanel(hall, state.room),
     h(
       'div',
@@ -455,6 +459,32 @@ function hallScreen(hall: HallView): HTMLElement {
     state.pickTable !== null && tableModal(hall, state.pickTable),
     state.showLook && lookModal(),
   );
+}
+
+/** Painel de provocações do salão (vale para quem está em pé ou sentado). */
+function hallEmoteCtx(): EmoteCtx {
+  return {
+    target: state.hallEmoteTarget,
+    locked: Date.now() < state.hallEmoteLockUntil,
+    onTarget: (id) => {
+      state.hallEmoteTarget = id;
+      render();
+    },
+    onSend: (emoji) => void sendHallEmote(emoji),
+  };
+}
+
+async function sendHallEmote(emoji: string): Promise<void> {
+  if (Date.now() < state.hallEmoteLockUntil) return;
+  state.hallEmoteLockUntil = Date.now() + EMOTE_COOLDOWN_MS;
+  setTimeout(render, EMOTE_COOLDOWN_MS + 50);
+  render();
+  const res = await api.hallEmote(emoji, state.hallEmoteTarget);
+  if (!res.ok) {
+    state.hallEmoteLockUntil = 0;
+    setError(res.message);
+    render();
+  }
 }
 
 function closeModal(): void {
@@ -1312,6 +1342,8 @@ socket.on('hall:update', (view) => {
 });
 
 socket.on('hall:moves', (list) => hub.setPositions(list));
+
+socket.on('hall:emote', (e) => hub.emote(e));
 
 socket.on('media:state', (s) => bartube.onState(s));
 
