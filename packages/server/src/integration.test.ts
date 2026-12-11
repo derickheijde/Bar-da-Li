@@ -10,7 +10,7 @@ import { createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { Ack, Color, GameView, JoinedPayload, PresView, RoomView } from '@boteco/shared';
+import type { Ack, Color, GameView, HallJoinedPayload, HallView, JoinedPayload, MediaState, PresView, RoomView } from '@boteco/shared';
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 let server: ChildProcess;
@@ -334,4 +334,120 @@ describe('Presidente — Regras do Bar (Socket.IO real)', () => {
       }
     });
   }
+});
+
+describe('salão (integração real)', () => {
+  class Guest {
+    socket: Socket;
+    hall: HallView | null = null;
+    media: MediaState | null = null;
+    game: GameView | null = null;
+    constructor() {
+      this.socket = io(url, { transports: ['websocket'], forceNew: true });
+      this.socket.on('hall:update', (h: HallView) => (this.hall = h));
+      this.socket.on('media:state', (m: MediaState) => (this.media = m));
+      this.socket.on('game:state', (v: GameView) => (this.game = v));
+    }
+    async ready(): Promise<void> {
+      if (this.socket.connected) return;
+      await new Promise<void>((resolve) => this.socket.once('connect', () => resolve()));
+    }
+    call<T extends object = object>(event: string, payload?: object): Promise<Ack<T>> {
+      return new Promise((resolve) => {
+        const ack = (r: Ack<T>) => resolve(r);
+        if (payload === undefined) this.socket.emit(event, ack);
+        else this.socket.emit(event, payload, ack);
+      });
+    }
+  }
+
+  it('duas mesas independentes; a música continua quando a partida começa; quem entra depois recebe a fila', async () => {
+    const a = new Guest();
+    const b = new Guest();
+    const c = new Guest();
+    const d = new Guest();
+    try {
+      await Promise.all([a.ready(), b.ready(), c.ready(), d.ready()]);
+      const made = await a.call<HallJoinedPayload>('hall:create', { nickname: 'Ana' });
+      assert.ok(made.ok);
+      const code = made.hall.code;
+      for (const [g, nick] of [[b, 'Bia'], [c, 'Cai']] as const) {
+        const r = await g.call<HallJoinedPayload>('hall:join', { code, nickname: nick });
+        assert.ok(r.ok, JSON.stringify(r));
+      }
+
+      // Ana abre UNO na mesa 0 e Bia senta; Cai abre Presidente na mesa 1.
+      assert.ok((await a.call('hall:sit', { table: 0, gameId: 'uno' })).ok);
+      assert.ok((await b.call('hall:sit', { table: 0 })).ok);
+      assert.ok((await c.call('hall:sit', { table: 1, gameId: 'presidente' })).ok);
+
+      // A fila do BarTube é do salão.
+      const add = await a.call('media:add', { url: 'https://youtu.be/dQw4w9WgXcQ' });
+      assert.ok(add.ok, JSON.stringify(add));
+      await sleep(150);
+      assert.equal(b.media?.queue.length, 1);
+      assert.equal(c.media?.queue.length, 1);
+      const startedAt = a.media!.startedAt;
+
+      // A partida da mesa 0 começa: a música não para e a mesa 1 continua em espera.
+      assert.ok((await a.call('room:start')).ok);
+      await sleep(200);
+      assert.equal(a.media?.queue.length, 1);
+      assert.equal(a.media?.startedAt, startedAt, 'a música não reiniciou');
+      assert.equal(c.hall?.tables[0]?.status, 'playing');
+      assert.equal(c.hall?.tables[1]?.status, 'lobby');
+      assert.equal(c.hall?.tables[0]?.memberIds.length, 2);
+      assert.ok(a.game && b.game, 'os dois jogadores da mesa 0 recebem a sua visão');
+      assert.equal(c.game, null, 'quem está em outra mesa não recebe a partida');
+
+      // Mesa jogando recusa quem chega; quem entra no salão depois recebe a fila.
+      const late = await d.call<HallJoinedPayload>('hall:join', { code, nickname: 'Duda' });
+      assert.ok(late.ok);
+      await sleep(100);
+      assert.equal(d.media?.queue.length, 1, 'quem entra depois recebe o que está tocando');
+      const refused = await d.call('hall:sit', { table: 0 });
+      assert.equal(refused.ok, false);
+      assert.ok((await d.call('hall:sit', { table: 1 })).ok, 'a outra mesa aceita');
+
+      // Todos podem parar a música; sair do salão levanta da mesa.
+      assert.ok((await d.call('media:stop')).ok);
+      await sleep(100);
+      assert.equal(a.media?.queue.length, 0);
+      assert.ok((await c.call('hall:leave')).ok);
+      await sleep(100);
+      assert.equal(a.hall?.members.length, 3);
+      assert.equal(a.hall?.tables[1]?.memberIds.length, 1);
+    } finally {
+      for (const g of [a, b, c, d]) g.socket.close();
+    }
+  });
+
+  it('retomar a sessão do salão devolve a mesa e a mão', async () => {
+    const a = new Guest();
+    const b = new Guest();
+    try {
+      await Promise.all([a.ready(), b.ready()]);
+      const made = await a.call<HallJoinedPayload>('hall:create', { nickname: 'Ana' });
+      assert.ok(made.ok);
+      const joined = await b.call<HallJoinedPayload>('hall:join', { code: made.hall.code, nickname: 'Bia' });
+      assert.ok(joined.ok);
+      assert.ok((await a.call('hall:sit', { table: 2, gameId: 'uno' })).ok);
+      assert.ok((await b.call('hall:sit', { table: 2 })).ok);
+      assert.ok((await a.call('room:start')).ok);
+      await sleep(150);
+      b.socket.close();
+      await sleep(150);
+      const back = new Guest();
+      await back.ready();
+      const res = await back.call<HallJoinedPayload>('hall:resume', { token: joined.session.token });
+      assert.ok(res.ok, JSON.stringify(res));
+      assert.equal(res.table?.room.status, 'playing');
+      await sleep(150);
+      assert.ok(back.game, 'recebeu a própria mão de volta');
+      back.socket.close();
+    } finally {
+      a.socket.close();
+      b.socket.close();
+    }
+  });
 });

@@ -27,6 +27,8 @@ export interface PresScreenCtx {
   onNext: () => void;
   onLobby: () => void;
   onLeave: () => void;
+  /** Volta a ver o salão (a pessoa continua sentada na mesa). */
+  onHall: () => void;
   /** Provocações em emoji: alvo escolhido (null = todos). */
   emote: { target: string | null; locked: boolean; onTarget: (id: string | null) => void; onSend: (emoji: string) => void };
 }
@@ -299,7 +301,8 @@ export function presScreen(ctx: PresScreenCtx): HTMLElement {
       controls,
       h('p', { class: 'label' }, 'Placar'),
       scores,
-      h('button', { type: 'button', class: 'link', disabled: ctx.busy, onClick: ctx.onLeave }, 'Sair da sala'),
+      over && h('button', { type: 'button', class: 'secondary wide', onClick: ctx.onHall }, 'Voltar ao salão'),
+      h('button', { type: 'button', class: 'link', disabled: ctx.busy, onClick: ctx.onLeave }, 'Levantar da mesa'),
     ),
   );
 }

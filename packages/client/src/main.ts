@@ -12,7 +12,8 @@ import {
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Appearance, Card, Color, GameId, GameView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
+import type { Appearance, Card, Color, GameId, GameView, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo } from '@boteco/shared';
+import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
   api,
@@ -57,14 +58,20 @@ const state = {
   ready: false, // primeira tentativa de conexão/retomada concluída
   connected: false,
   busy: false,
+  /** Sua vaga na mesa em que está sentado (null = não está sentado). */
   session: null as SessionInfo | null,
+  /** Sua vaga no salão e o que se vê dele. */
+  hallSession: null as HallSession | null,
+  hall: null as HallView | null,
+  /** Mostrando a mesa de jogo (true) ou voltou ao salão depois do fim da partida (false). */
+  tableView: false,
+  /** Janela de personagem aberta no salão. */
+  showLook: false,
   room: null as RoomView | null,
   game: null as GameView | null,
   /** Visão do Presidente (quando a sala joga o Presidente) e as cartas escolhidas na mão. */
   pres: null as PresView | null,
   presSelection: [] as string[],
-  /** Jogo escolhido na lista da mesa (null no link de convite: o jogo vem da sala). */
-  gameId: null as GameId | null,
   /** Cartas escolhidas para a jogada, na ordem, e as cores dos coringas. */
   selection: emptySelection() as SelectionState,
   /** Fim (Date.now) de cada janela de denúncia de UNO, por jogador; o servidor manda o tempo restante. */
@@ -83,18 +90,13 @@ const state = {
   copied: false,
   /** Lista com todas as cartas já jogadas (aberta ao tocar no descarte). */
   showHistory: false,
-  /** Tela inicial: o salão do bar ('hub') ou a entrada do jogo escolhido ('game'). Link de convite vai direto ao jogo. */
-  screen: 'hub' as 'hub' | 'game',
   /** Mesa do salão em que a pessoa tocou (abre a lista de jogos). */
   pickTable: null as number | null,
 };
 
 /** Código vindo do link de convite (?sala=ABCDE). */
 const inviteCode = normalizeRoomCode(new URLSearchParams(location.search).get('sala'));
-if (inviteCode) {
-  state.code = inviteCode;
-  state.screen = 'game';
-}
+if (inviteCode) state.code = inviteCode;
 
 const root = document.getElementById('app')!;
 
@@ -104,6 +106,7 @@ const hub = new HubController({
     state.pickTable = id;
     render();
   },
+  onComputer: () => bartube.open(),
 });
 
 /** Mesa gráfica (Phaser): criada uma vez; tocar no monte compra, tocar no descarte abre o histórico. */
@@ -162,76 +165,123 @@ function setUrlForRoom(code: string | null): void {
 
 // ---------------------------------------------------------------- ações
 
-function enterRoom(payload: JoinedPayload): void {
-  state.session = payload.session;
-  state.room = payload.room;
-  syncOffline(payload.room);
-  state.error = null;
-  state.notice = null;
-  saveSession(payload.session);
-  saveNickname(state.nickname);
-  setUrlForRoom(payload.room.code);
-  bartube.attach(mediaApi);
-}
-
-function leaveToHome(notice: string | null): void {
-  bartube.detach();
-  clearSession();
+/** Some com a mesa de jogo da tela (o salão continua). */
+function resetTable(): void {
   state.session = null;
   state.room = null;
   state.game = null;
   state.pres = null;
   state.presSelection = [];
-  state.gameId = null;
   table.reset();
   presTable.reset();
   state.selection = emptySelection();
   state.deadlines = {};
+  state.tableView = false;
+  state.showHistory = false;
+}
+
+/** Sentou numa mesa: guarda a vaga e mostra a mesa. */
+function enterRoom(payload: JoinedPayload): void {
+  state.session = payload.session;
+  state.room = payload.room;
+  syncOffline(payload.room);
+  state.tableView = true;
+  state.error = null;
+  state.notice = null;
+}
+
+/** Entrou (ou voltou) ao salão. Se já estava sentado numa mesa, a mesa volta junto. */
+function enterHall(payload: HallJoinedPayload): void {
+  state.hallSession = payload.session;
+  state.hall = payload.hall;
+  state.error = null;
+  state.notice = null;
+  saveSession(payload.session);
+  saveNickname(state.nickname);
+  setUrlForRoom(payload.hall.code);
+  if (payload.table) enterRoom(payload.table);
+  else resetTable();
+  bartube.attach(mediaApi);
+}
+
+/** Volta para a entrada (saiu do salão, sessão expirou…). */
+function leaveToHome(notice: string | null): void {
+  bartube.detach();
+  clearSession();
+  resetTable();
+  state.hallSession = null;
+  state.hall = null;
   state.code = '';
-  state.screen = 'hub';
   state.pickTable = null;
+  state.showLook = false;
   state.notice = notice;
   state.copied = false;
   setUrlForRoom(null);
 }
 
-async function createRoom(): Promise<void> {
+async function createHall(): Promise<void> {
   if (state.busy) return;
   state.busy = true;
   setError(null);
   render();
-  const res = await api.create(state.nickname, state.gameId ?? 'uno', state.look);
+  const res = await api.hallCreate(state.nickname, state.look);
   state.busy = false;
-  if (res.ok) enterRoom(res);
+  if (res.ok) enterHall(res);
   else setError(res.message);
   render();
 }
 
-async function joinRoom(): Promise<void> {
+async function joinHall(): Promise<void> {
   if (state.busy) return;
   const code = normalizeRoomCode(state.code);
   if (!code) {
-    setError(`Digite o código da sala (${ROOM_CODE_LENGTH} caracteres).`);
+    setError(`Digite o código do salão (${ROOM_CODE_LENGTH} caracteres).`);
     render();
     return;
   }
   state.busy = true;
   setError(null);
   render();
-  const res = await api.join(code, state.nickname, state.look);
+  const res = await api.hallJoin(code, state.nickname, state.look);
+  state.busy = false;
+  if (res.ok) enterHall(res);
+  else setError(res.message);
+  render();
+}
+
+/** Sai do salão (e da mesa, se estiver sentado) e volta para a entrada. */
+async function leaveHall(): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  render();
+  await api.hallLeave(); // mesmo que falhe, voltamos; o servidor limpa por tempo
+  state.busy = false;
+  leaveToHome(null);
+  render();
+}
+
+/** Senta numa mesa do salão (mesa livre: abre o jogo escolhido; mesa em espera: entra nela). */
+async function sitTable(tableId: number, gameId?: GameId): Promise<void> {
+  state.pickTable = null;
+  if (state.busy) return;
+  state.busy = true;
+  setError(null);
+  render();
+  const res = await api.hallSit(tableId - 1, gameId);
   state.busy = false;
   if (res.ok) enterRoom(res);
   else setError(res.message);
   render();
 }
 
+/** Levanta da mesa e fica no salão (no meio da partida, vale como abandono). */
 async function leaveRoom(): Promise<void> {
   if (state.busy) return;
   state.busy = true;
   render();
-  await api.leave(); // mesmo que falhe, voltamos ao início; o servidor limpa por tempo
+  await api.leave(); // mesmo que falhe, voltamos ao salão; o servidor acerta por tempo
   state.busy = false;
-  leaveToHome(null);
+  resetTable();
   render();
 }
 
@@ -333,11 +383,11 @@ async function backToLobby(): Promise<void> {
 }
 
 async function copyInvite(): Promise<void> {
-  if (!state.room) return;
-  const link = inviteLink(state.room.code);
+  if (!state.hall) return;
+  const link = inviteLink(state.hall.code);
   try {
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share({ title: GAME_TITLES[state.room.gameId].name, text: 'Bora jogar uma partida?', url: link });
+      await navigator.share({ title: HUB_NAME, text: 'Bora para o salão do Bar da Li?', url: link });
       return;
     }
     await navigator.clipboard.writeText(link);
@@ -348,7 +398,7 @@ async function copyInvite(): Promise<void> {
       render();
     }, 2000);
   } catch {
-    window.prompt('Copie o link de convite:', link);
+    window.prompt('Copie o link do salão:', link);
   }
 }
 
@@ -364,8 +414,10 @@ function brand(title: string = GAME_NAME, tagline = 'Cartas, cerveja gelada e a 
   );
 }
 
-/** Tela inicial: o salão do bar. Tocar numa mesa abre a lista de jogos. */
-function hubScreen(): HTMLElement {
+/** O salão: mesas, gente sentada e em pé, computador do BarTube. Tocar numa mesa abre as opções dela. */
+function hallScreen(hall: HallView): HTMLElement {
+  const meId = state.hallSession?.memberId ?? null;
+  hub.setHall(hall, meId);
   const wrap = h('div', { class: 'hub-wrap' });
   hub.mount(wrap);
   hub.start();
@@ -376,8 +428,15 @@ function hubScreen(): HTMLElement {
   return h(
     'main',
     { class: 'screen hub-screen' },
-    brand(HUB_NAME, 'Escolha uma mesa e sente para jogar.'),
+    brand(HUB_NAME, 'Sente numa mesa e bora jogar.'),
     banner(),
+    h(
+      'section',
+      { class: 'hall-bar' },
+      h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
+      h('span', { class: 'muted small' }, `${hall.members.length}/${hall.maxMembers} no salão`),
+      h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : 'Copiar link do salão'),
+    ),
     wrap,
     // Botões das mesas: sempre presentes para teclado/leitor de tela (visíveis só se o desenho não carregar).
     h(
@@ -385,23 +444,50 @@ function hubScreen(): HTMLElement {
       { class: hub.unavailable ? 'table-buttons' : 'sr-only', 'aria-label': 'Mesas do salão' },
       ...[1, 2, 3, 4, 5].map((id) => h('button', { type: 'button', class: 'secondary', onClick: pick(id) }, `Mesa ${id}`)),
     ),
-    state.pickTable !== null && gamePicker(state.pickTable),
+    state.room && tablePanel(hall, state.room),
+    h(
+      'div',
+      { class: 'hall-actions' },
+      h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
+      h('button', { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveHall() }, 'Sair do salão'),
+    ),
+    state.pickTable !== null && tableModal(hall, state.pickTable),
+    state.showLook && lookModal(),
   );
 }
 
-/** Lista de jogos da mesa escolhida. Cada jogo aparece com seu ícone. */
-function gamePicker(tableId: number): HTMLElement {
-  const close = () => {
-    state.pickTable = null;
-    render();
-  };
+function closeModal(): void {
+  state.pickTable = null;
+  state.showLook = false;
+  render();
+}
+
+/** Janela de personagem do salão. */
+function lookModal(): HTMLElement {
   return h(
     'div',
-    { class: 'modal-back', onClick: close },
+    { class: 'modal-back', onClick: closeModal },
     h(
       'div',
-      { class: 'modal', role: 'dialog', 'aria-label': `Mesa ${tableId}: escolha o jogo`, onClick: (e: Event) => e.stopPropagation() },
-      h('h3', {}, `Mesa ${tableId}`),
+      { class: 'modal wide', role: 'dialog', 'aria-label': 'Seu personagem', onClick: (e: Event) => e.stopPropagation() },
+      h('h3', {}, 'Seu personagem'),
+      characterEditor(state.look, changeLook),
+      h('button', { type: 'button', class: 'primary wide', onClick: closeModal }, 'Pronto'),
+    ),
+  );
+}
+
+/** O que dá para fazer ao tocar numa mesa: abrir um jogo, sentar numa mesa em espera ou só ver. */
+function tableModal(hall: HallView, tableId: number): HTMLElement {
+  const info = hall.tables[tableId - 1];
+  const me = hall.members.find((m) => m.id === state.hallSession?.memberId);
+  const nameOf = (id: string) => hall.members.find((m) => m.id === id)?.nickname ?? '?';
+  const body: Array<HTMLElement | false> = [];
+
+  if (me && me.table !== null) {
+    body.push(h('p', { class: 'muted' }, me.table === tableId - 1 ? 'Você já está sentado nesta mesa.' : `Você já está sentado na Mesa ${me.table + 1}. Levante antes de trocar de mesa.`));
+  } else if (!info || info.status === 'free') {
+    body.push(
       h('p', { class: 'muted small' }, 'Qual jogo vai rolar?'),
       h(
         'ul',
@@ -412,24 +498,93 @@ function gamePicker(tableId: number): HTMLElement {
             {},
             h(
               'button',
-              {
-                type: 'button',
-                class: 'game-option',
-                onClick: () => {
-                  state.pickTable = null;
-                  state.gameId = g.id;
-                  state.screen = 'game';
-                  render();
-                },
-              },
+              { type: 'button', class: 'game-option', disabled: state.busy, onClick: () => void sitTable(tableId, g.id) },
               h('span', { class: 'game-icon', 'aria-hidden': 'true' }, g.icon),
               h('span', { class: 'game-text' }, h('strong', {}, g.name), h('small', {}, g.description)),
             ),
           ),
         ),
       ),
-      h('button', { type: 'button', class: 'secondary', onClick: close }, 'Voltar ao salão'),
+    );
+  } else if (info.status === 'lobby') {
+    const g = info.gameId ? GAMES.find((x) => x.id === info.gameId) : undefined;
+    body.push(
+      h('p', {}, h('strong', {}, g?.name ?? 'Jogo'), ` — aguardando jogadores (${info.memberIds.length}/${info.maxPlayers})`),
+      h('p', { class: 'muted small' }, info.memberIds.map(nameOf).join(', ')),
+      h(
+        'button',
+        { type: 'button', class: 'primary wide', disabled: state.busy || info.memberIds.length >= info.maxPlayers, onClick: () => void sitTable(tableId) },
+        info.memberIds.length >= info.maxPlayers ? 'Mesa cheia' : 'Sentar nesta mesa',
+      ),
+    );
+  } else {
+    body.push(h('p', { class: 'muted' }, info.status === 'playing' ? 'Esta mesa já está jogando. Dá para entrar quando a partida acabar e a mesa voltar a esperar.' : 'Esta mesa acabou de jogar e ainda não voltou a esperar jogadores.'));
+  }
+
+  return h(
+    'div',
+    { class: 'modal-back', onClick: closeModal },
+    h(
+      'div',
+      { class: 'modal', role: 'dialog', 'aria-label': `Mesa ${tableId}`, onClick: (e: Event) => e.stopPropagation() },
+      h('h3', {}, `Mesa ${tableId}`),
+      ...body,
+      h('button', { type: 'button', class: 'secondary', onClick: closeModal }, 'Voltar ao salão'),
     ),
+  );
+}
+
+/** Painel de quem está sentado: jogadores da mesa, iniciar a partida e levantar. */
+function tablePanel(hall: HallView, room: RoomView): HTMLElement {
+  const me = state.session?.playerId;
+  const amHost = room.hostId === me;
+  const count = room.players.length;
+  const mine = hall.members.find((m) => m.id === state.hallSession?.memberId);
+  const number = mine && mine.table !== null ? mine.table + 1 : '?';
+  const standBtn = h('button', { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() }, 'Levantar da mesa');
+
+  if (room.status !== 'lobby') {
+    return h(
+      'section',
+      { class: 'card table-panel' },
+      h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`),
+      h('p', { class: 'muted' }, room.status === 'playing' ? 'A partida está em andamento.' : 'Partida encerrada.'),
+      h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
+      room.status === 'playing' && h('button', { type: 'button', class: 'primary wide', onClick: () => { state.tableView = true; render(); } }, 'Voltar à partida'),
+      room.status === 'finished' && amHost && h('button', { type: 'button', class: 'primary wide', disabled: state.busy, onClick: () => void backToLobby() }, 'Jogar novamente'),
+      room.status === 'finished' && !amHost && h('p', { class: 'muted small center' }, 'Aguardando o anfitrião da mesa chamar outra partida…'),
+      standBtn,
+    );
+  }
+
+  let startHint: string | null = null;
+  if (count < room.minPlayers) startHint = `Aguardando mais ${room.minPlayers - count} jogador(es)…`;
+  else if (room.players.some((p) => !p.connected)) startHint = 'Há jogadores reconectando…';
+  const canStart = amHost && startHint === null && !state.busy;
+
+  return h(
+    'section',
+    { class: 'card table-panel' },
+    h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`),
+    h('p', { class: 'muted small' }, 'Quem estiver no salão pode sentar nesta mesa tocando nela.'),
+    h('h3', {}, 'Jogadores ', h('span', { class: 'count' }, `${count}/${room.maxPlayers}`)),
+    h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
+    h(
+      'p',
+      { class: 'muted small' },
+      room.gameId === 'presidente'
+        ? `Esta partida usará ${room.deckCount === 1 ? '1 baralho completo' : '2 baralhos completos'}, com os coringas.`
+        : `Esta partida usará ${room.deckCount === 1 ? '1 baralho' : '2 baralhos'}.`,
+    ),
+    amHost
+      ? h(
+          'div',
+          { class: 'actions' },
+          h('button', { type: 'button', class: 'primary wide', disabled: !canStart, onClick: () => void startGame() }, 'Iniciar partida'),
+          startHint && h('p', { class: 'muted small center' }, startHint),
+        )
+      : h('p', { class: 'muted center' }, 'Aguardando o anfitrião da mesa iniciar a partida…'),
+    standBtn,
   );
 }
 
@@ -439,7 +594,8 @@ function banner(): HTMLElement | null {
   return null;
 }
 
-function homeScreen(): HTMLElement {
+/** Entrada: apelido, personagem e o salão (criar um novo ou entrar pelo código/link). */
+function entryScreen(): HTMLElement {
   const nick = h('input', {
     id: 'nick',
     type: 'text',
@@ -469,7 +625,7 @@ function homeScreen(): HTMLElement {
 
   const submitJoin = (e: Event) => {
     e.preventDefault();
-    void joinRoom();
+    void joinHall();
   };
 
   const hasInvite = Boolean(inviteCode);
@@ -477,54 +633,29 @@ function homeScreen(): HTMLElement {
   return h(
     'main',
     { class: 'screen' },
-    state.gameId ? gameBrand(state.gameId) : hasInvite ? brand(HUB_NAME, 'Você foi convidado para uma mesa do bar.') : brand(),
+    brand(HUB_NAME, hasInvite ? 'Você foi convidado para o salão do bar.' : 'Monte seu personagem e abra um salão para jogar com os amigos.'),
     h(
       'section',
       { class: 'card' },
       banner(),
-      hasInvite &&
-        h('p', { class: 'invite-hint' }, `Você foi convidado para a sala `, h('strong', {}, inviteCode!), '.'),
+      hasInvite && h('p', { class: 'invite-hint' }, `Você foi convidado para o salão `, h('strong', {}, inviteCode!), '.'),
       h('label', { for: 'nick' }, 'Seu apelido'),
       nick,
+      h('h2', {}, 'Seu personagem'),
+      characterEditor(state.look, changeLook),
       h(
         'form',
         { class: 'join-form', onSubmit: submitJoin },
-        h('label', { for: 'code' }, 'Código da sala'),
-        h(
-          'div',
-          { class: 'row' },
-          code,
-          h(
-            'button',
-            { type: 'submit', class: hasInvite ? 'primary' : 'secondary', disabled: state.busy },
-            'Entrar',
-          ),
-        ),
+        h('label', { for: 'code' }, 'Código do salão'),
+        h('div', { class: 'row' }, code, h('button', { type: 'submit', class: hasInvite ? 'primary' : 'secondary', disabled: state.busy }, 'Entrar')),
       ),
       h('div', { class: 'divider' }, h('span', {}, 'ou')),
       h(
         'button',
-        {
-          type: 'button',
-          class: hasInvite ? 'secondary wide' : 'primary wide',
-          disabled: state.busy,
-          onClick: () => void createRoom(),
-        },
-        'Criar sala',
+        { type: 'button', class: hasInvite ? 'secondary wide' : 'primary wide', disabled: state.busy, onClick: () => void createHall() },
+        'Criar salão',
       ),
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'link-btn',
-          onClick: () => {
-            state.screen = 'hub';
-            state.error = null;
-            render();
-          },
-        },
-        '← Voltar ao salão do bar',
-      ),
+      h('p', { class: 'muted small center' }, 'No salão cabem até 6 pessoas. Quem criar manda o link para os amigos.'),
     ),
   );
 }
@@ -540,52 +671,18 @@ function playerRow(_room: RoomView, p: RoomView['players'][number], isMe: boolea
   );
 }
 
-/** Muda o personagem: guarda no navegador e avisa a sala (só vale antes da partida). */
+/** Muda o personagem: guarda no navegador e avisa o salão (e a mesa, se a partida ainda não começou). */
 function changeLook(next: Appearance): void {
   state.look = next;
   saveLook(next);
   render();
-  void api.setLook(next);
+  if (state.hall) void api.hallLook(next);
 }
 
+/** Tela da partida (a mesa de jogo). O lobby da mesa fica no salão. */
 function roomScreen(room: RoomView): HTMLElement {
-  const me = state.session?.playerId;
-  const amHost = room.hostId === me;
-  const count = room.players.length;
-
-  if (room.status !== 'lobby' && room.gameId === 'presidente' && state.pres) return presGameScreen(room, state.pres);
-  if (room.status !== 'lobby' && room.gameId === 'uno' && state.game) return gameScreen(room, state.game);
-
-  if (room.status !== 'lobby') {
-    return h(
-      'main',
-      { class: 'screen' },
-      gameBrand(room.gameId),
-      h(
-        'section',
-        { class: 'card' },
-        banner(),
-        h(
-          'h2',
-          {},
-          room.status === 'playing' ? 'Partida em andamento' : 'Partida encerrada',
-        ),
-        h('p', { class: 'muted' }, room.status === 'playing' ? 'Carregando a mesa…' : 'Os jogadores continuam na sala.'),
-        h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
-        room.status === 'finished' &&
-          amHost &&
-          h('button', { type: 'button', class: 'primary wide', disabled: state.busy, onClick: () => void backToLobby() }, 'Jogar novamente'),
-        h('button', { type: 'button', class: 'secondary wide', disabled: state.busy, onClick: () => void leaveRoom() }, 'Sair da sala'),
-      ),
-    );
-  }
-
-  let startHint: string | null = null;
-  if (count < room.minPlayers) startHint = `Aguardando mais ${room.minPlayers - count} jogador(es)…`;
-  else if (room.players.some((p) => !p.connected)) startHint = 'Há jogadores reconectando…';
-
-  const canStart = amHost && startHint === null && !state.busy;
-
+  if (room.gameId === 'presidente' && state.pres) return presGameScreen(room, state.pres);
+  if (room.gameId === 'uno' && state.game) return gameScreen(room, state.game);
   return h(
     'main',
     { class: 'screen' },
@@ -594,46 +691,10 @@ function roomScreen(room: RoomView): HTMLElement {
       'section',
       { class: 'card' },
       banner(),
-      h('p', { class: 'label' }, 'Código da sala'),
-      h('div', { class: 'room-code', 'aria-label': `Código da sala ${room.code.split('').join(' ')}` }, room.code),
-      h(
-        'button',
-        { type: 'button', class: 'secondary wide', onClick: () => void copyInvite() },
-        state.copied ? '✔ Link copiado!' : 'Copiar link de convite',
-      ),
-      h(
-        'h2',
-        {},
-        `Jogadores `,
-        h('span', { class: 'count' }, `${count}/${room.maxPlayers}`),
-      ),
-      h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
-      h('h2', {}, 'Seu personagem'),
-      characterEditor(state.look, changeLook),
-      h(
-        'p',
-        { class: 'muted small' },
-        room.gameId === 'presidente'
-          ? `Esta partida usará ${room.deckCount === 1 ? '1 baralho completo' : '2 baralhos completos'}, com os coringas.`
-          : `Esta partida usará ${room.deckCount === 1 ? '1 baralho' : '2 baralhos'}.`,
-      ),
-      amHost
-        ? h(
-            'div',
-            { class: 'actions' },
-            h(
-              'button',
-              { type: 'button', class: 'primary wide', disabled: !canStart, onClick: () => void startGame() },
-              'Iniciar partida',
-            ),
-            startHint && h('p', { class: 'muted small center' }, startHint),
-          )
-        : h('p', { class: 'muted center' }, 'Aguardando o anfitrião iniciar a partida…'),
-      h(
-        'button',
-        { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() },
-        'Sair da sala',
-      ),
+      h('h2', {}, room.status === 'playing' ? 'Partida em andamento' : 'Partida encerrada'),
+      h('p', { class: 'muted' }, room.status === 'playing' ? 'Carregando a mesa…' : 'Os jogadores continuam na mesa.'),
+      h('button', { type: 'button', class: 'secondary wide', onClick: () => { state.tableView = false; render(); } }, 'Voltar ao salão'),
+      h('button', { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() }, 'Levantar da mesa'),
     ),
   );
 }
@@ -811,7 +872,8 @@ function resultsPanel(room: RoomView, game: GameView, nameOf: (id: string) => st
           { type: 'button', class: 'primary wide', disabled: state.busy, onClick: () => void backToLobby() },
           'Jogar novamente',
         )
-      : h('p', { class: 'muted center' }, 'Aguardando o anfitrião levar todos de volta para a sala…'),
+      : h('p', { class: 'muted center' }, 'Aguardando o anfitrião chamar outra partida…'),
+    h('button', { type: 'button', class: 'secondary wide', onClick: () => { state.tableView = false; render(); } }, 'Voltar ao salão'),
   );
 }
 
@@ -1014,7 +1076,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
       h(
         'button',
         { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() },
-        'Sair da sala',
+        'Levantar da mesa',
       ),
     ),
   );
@@ -1060,6 +1122,10 @@ function presGameScreen(room: RoomView, view: PresView): HTMLElement {
     onNext: () => void presAction(() => api.presNext(), false),
     onLobby: () => void backToLobby(),
     onLeave: () => void leaveRoom(),
+    onHall: () => {
+      state.tableView = false;
+      render();
+    },
     emote: emoteCtx(),
   });
 }
@@ -1128,16 +1194,17 @@ function render(): void {
       ? h('div', { class: 'conn-banner', role: 'status' }, 'Sem conexão. Tentando reconectar…')
       : null;
 
-  const inHub = state.ready && !state.room && state.screen === 'hub';
-  if (!inHub) hub.stop();
+  const onTable = state.room !== null && state.room.status !== 'lobby' && state.tableView;
+  const inHall = state.ready && state.hall !== null && !onTable;
+  if (!inHall) hub.stop();
 
   const screen = !state.ready
     ? loadingScreen()
-    : state.room
-      ? roomScreen(state.room)
-      : inHub
-        ? hubScreen()
-        : homeScreen();
+    : !state.hall
+      ? entryScreen()
+      : onTable && state.room
+        ? roomScreen(state.room)
+        : hallScreen(state.hall);
 
   root.replaceChildren(...[connBanner, screen].filter((n): n is HTMLElement => n !== null));
 
@@ -1161,14 +1228,14 @@ function render(): void {
 async function tryResume(): Promise<void> {
   const saved = loadSession();
   if (!saved) return;
-  // Se o link de convite é de OUTRA sala, não retomamos a antiga automaticamente.
-  if (inviteCode && inviteCode !== saved.roomCode) return;
+  // Se o link de convite é de OUTRO salão, não retomamos o antigo automaticamente.
+  if (inviteCode && inviteCode !== saved.code) return;
 
-  const res = await api.resume(saved.token);
+  const res = await api.hallResume(saved.token);
   if (res.ok) {
-    enterRoom(res);
-  } else if (res.code === 'SESSION_INVALID' || res.code === 'ROOM_NOT_FOUND') {
-    leaveToHome('Sua sessão anterior expirou. Entre em uma sala novamente.');
+    enterHall(res);
+  } else if (res.code === 'SESSION_INVALID' || res.code === 'HALL_NOT_FOUND') {
+    leaveToHome('Sua sessão anterior expirou. Entre em um salão novamente.');
     if (inviteCode) {
       state.code = inviteCode;
       setUrlForRoom(inviteCode);
@@ -1181,7 +1248,7 @@ socket.on('connect', () => {
   state.connected = true;
   void (async () => {
     // Em toda (re)conexão, reapresenta o token para retomar mão e posição.
-    if (state.session || !state.ready) await tryResume();
+    if (state.hallSession || !state.ready) await tryResume();
     state.ready = true;
     render();
   })();
@@ -1198,6 +1265,7 @@ socket.on('room:update', (room) => {
   if (state.session && room.code === state.session.roomCode) {
     state.room = room;
     syncOffline(room);
+    if (room.status === 'playing') state.tableView = true;
     if (room.status === 'lobby') {
       // Voltou ao lobby (jogar novamente): descarta a mesa da partida anterior.
       state.game = null;
@@ -1231,6 +1299,17 @@ socket.on('pres:state', (view) => {
   render();
 });
 
+socket.on('hall:update', (view) => {
+  if (!state.hallSession || view.code !== state.hallSession.code) return;
+  if (!view.members.some((m) => m.id === state.hallSession?.memberId)) {
+    leaveToHome('Você não está mais no salão.');
+    render();
+    return;
+  }
+  state.hall = view;
+  render();
+});
+
 socket.on('media:state', (s) => bartube.onState(s));
 
 socket.on('table:emote', (e) => {
@@ -1242,14 +1321,9 @@ socket.on('table:emote', (e) => {
 socket.on('session:replaced', () => {
   // Não apagamos o token salvo: ele agora pertence à outra aba.
   bartube.detach();
-  state.session = null;
-  state.room = null;
-  state.game = null;
-  state.pres = null;
-  state.presSelection = [];
-  table.reset();
-  presTable.reset();
-  state.selection = emptySelection();
+  resetTable();
+  state.hallSession = null;
+  state.hall = null;
   state.notice = 'Esta sessão foi aberta em outra aba ou dispositivo.';
   state.ready = true;
   render();

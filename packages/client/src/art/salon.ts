@@ -17,16 +17,53 @@ export interface SalonTable {
   table: { x: number; y: number; w: number; h: number };
 }
 
-const T = 72; // lado da mesa
+const TW = 100; // tampo da mesa: cabem 6 cadeiras (2 em cima, 2 embaixo, 1 de cada lado)
+const TH = 72;
 const mk = (id: number, cx: number, cy: number): SalonTable => ({
   id,
   label: `Mesa ${id}`,
-  x: cx - 70,
+  x: cx - 75,
   y: cy - 70,
-  w: 140,
+  w: 150,
   h: 140,
-  table: { x: cx - T / 2, y: cy - T / 2, w: T, h: T },
+  table: { x: cx - TW / 2, y: cy - TH / 2, w: TW, h: TH },
 });
+
+export interface SalonSeat {
+  x: number;
+  y: number;
+  /** Para onde a pessoa olha (rumo à mesa). */
+  fx: number;
+  fy: number;
+  side: 'top' | 'bottom' | 'left' | 'right';
+}
+
+/** Os 6 assentos da mesa, na ordem em que as pessoas vão sentando (2 pessoas ficam frente a frente). */
+export function tableSeats(t: SalonTable): SalonSeat[] {
+  const cx = t.table.x + t.table.w / 2;
+  const cy = t.table.y + t.table.h / 2;
+  return [
+    { x: cx - 26, y: cy + 56, fx: 0, fy: -1, side: 'bottom' },
+    { x: cx + 26, y: cy - 56, fx: 0, fy: 1, side: 'top' },
+    { x: cx - 26, y: cy - 56, fx: 0, fy: 1, side: 'top' },
+    { x: cx + 26, y: cy + 56, fx: 0, fy: -1, side: 'bottom' },
+    { x: cx - 70, y: cy, fx: 1, fy: 0, side: 'left' },
+    { x: cx + 70, y: cy, fx: -1, fy: 0, side: 'right' },
+  ];
+}
+
+/** O computador do balcão (clicável no salão). */
+export const SALON_COMPUTER = { x: 428, y: 74, w: 76, h: 50 } as const;
+
+/** Onde quem está em pé fica parado (perto da entrada), na ordem de chegada. */
+export const STANDING_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
+  { x: 320, y: 505 },
+  { x: 390, y: 535 },
+  { x: 460, y: 505 },
+  { x: 492, y: 548 },
+  { x: 300, y: 560 },
+  { x: 400, y: 575 },
+];
 
 export const SALON_TABLES: SalonTable[] = [
   mk(1, 190, 300),
@@ -195,14 +232,11 @@ export function drawSalon(p: Painter): void {
   for (const t of SALON_TABLES) {
     const cx = t.table.x + t.table.w / 2;
     const cy = t.table.y + t.table.h / 2;
-    drawChair(p, cx, cy - 56, 'top', 0.62);
-    drawChair(p, cx, cy + 56, 'bottom', 0.62);
-    drawChair(p, cx - 56, cy, 'left', 0.62);
-    drawChair(p, cx + 56, cy, 'right', 0.62);
+    for (const s of tableSeats(t)) drawChair(p, s.x, s.y, s.side, 0.62);
     drawTable(p, t.table.x, t.table.y, t.table.w, t.table.h);
-    drawLogo(p, cx, cy, 16, 5.5); // símbolo exatamente no centro da mesa
-    drawBottle(p, cx - 15, cy - 25, 0.5);
-    drawMug(p, cx + 20, cy + 22, 0.55);
+    drawLogo(p, cx, cy - 4, 15, 5); // símbolo no centro da mesa (embaixo dele vai a plaquinha)
+    drawBottle(p, cx - 34, cy - 20, 0.5);
+    drawMug(p, cx + 36, cy - 20, 0.55);
   }
 
   // ---- tapete da porta

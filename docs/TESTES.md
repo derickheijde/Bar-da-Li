@@ -63,3 +63,12 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 4. Quando o vídeo acaba, o próximo começa sozinho. "Próximo" e "Parar tudo" funcionam em qualquer navegador.
 5. Teste: minimizar a janela (botão –, vira 💻), arrastar o player pelo cabeçalho, ⛶ tela cheia, 🔊 mudo (só em quem clicou), ▫ diminuir.
 6. Se o som não começar, toque em "▶ Toque para ouvir".
+
+## Salão (v8)
+1. Abra o site: aparece a entrada (apelido, personagem, "Criar salão"). Crie o salão: você aparece em pé perto da porta e o código/link está no alto.
+2. Copie o link e abra em outro navegador (anônimo): entre com outro apelido. Os dois bonecos aparecem no salão.
+3. Toque numa mesa livre e escolha um jogo: você senta (boneco na cadeira) e aparece o painel da mesa. No outro navegador, toque na mesma mesa e "Sentar nesta mesa".
+4. Num terceiro navegador, abra outro jogo noutra mesa. Duas mesas ao mesmo tempo.
+5. Toque no computador do balcão, cole um link do YouTube: toca para todos. Inicie a partida da mesa 1: o vídeo continua sem reiniciar. Quem está só no salão vê os bonecos sentados com cartas.
+6. Tente tocar na mesa que está jogando: avisa que está jogando. Tente entrar com um 7º navegador: "salão cheio".
+7. Recarregue a página (F5): volta ao salão e à mesa. "Levantar da mesa" volta ao salão; "Sair do salão" volta à entrada.

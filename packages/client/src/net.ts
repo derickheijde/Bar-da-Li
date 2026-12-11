@@ -7,9 +7,10 @@ import type {
   Color,
   Appearance,
   GameId,
+  HallJoinedPayload,
+  HallSession,
   JoinedPayload,
   ServerToClientEvents,
-  SessionInfo,
 } from '@boteco/shared';
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -71,6 +72,15 @@ export const api = {
   mediaEnded: (uid: number) => {
     socket.emit('media:ended', { uid });
   },
+  hallCreate: (nickname: string, look?: Appearance) =>
+    request<HallJoinedPayload>(() => t().emitWithAck('hall:create', { nickname, look })),
+  hallJoin: (code: string, nickname: string, look?: Appearance) =>
+    request<HallJoinedPayload>(() => t().emitWithAck('hall:join', { code, nickname, look })),
+  hallResume: (token: string) => request<HallJoinedPayload>(() => t().emitWithAck('hall:resume', { token })),
+  hallLeave: () => request(() => t().emitWithAck('hall:leave')),
+  hallSit: (table: number, gameId?: GameId) =>
+    request<JoinedPayload>(() => t().emitWithAck('hall:sit', { table, gameId })),
+  hallLook: (look: Appearance) => request(() => t().emitWithAck('hall:look', { look })),
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),
   leave: () => request(() => t().emitWithAck('room:leave')),
@@ -81,16 +91,16 @@ export const api = {
 // A identidade de sessão fica em localStorage: sobrevive a F5 e a fechar/reabrir a aba.
 // (Para testar dois jogadores na mesma máquina, use um navegador/janela anônima à parte.)
 
-const SESSION_KEY = 'boteco:session';
+const SESSION_KEY = 'boteco:hall';
 const NICK_KEY = 'boteco:nickname';
 
-export function loadSession(): SessionInfo | null {
+export function loadSession(): HallSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as Partial<SessionInfo>;
-    if (typeof s.token === 'string' && typeof s.playerId === 'string' && typeof s.roomCode === 'string') {
-      return { token: s.token, playerId: s.playerId, roomCode: s.roomCode };
+    const s = JSON.parse(raw) as Partial<HallSession>;
+    if (typeof s.token === 'string' && typeof s.memberId === 'string' && typeof s.code === 'string') {
+      return { token: s.token, memberId: s.memberId, code: s.code };
     }
   } catch {
     /* armazenamento indisponível ou corrompido */
@@ -98,7 +108,7 @@ export function loadSession(): SessionInfo | null {
   return null;
 }
 
-export function saveSession(session: SessionInfo): void {
+export function saveSession(session: HallSession): void {
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {

@@ -172,6 +172,19 @@ Nenhuma regra de UNO nem de Presidente mudou. É um recurso da sala, igual nos d
 - Só links do YouTube são aceitos (youtube.com, youtu.be, music.youtube.com). Título do vídeo vem do YouTube pelo servidor; se falhar, mostra um nome genérico. A fila some quando a sala é encerrada.
 - Limites do YouTube: navegadores podem bloquear som automático até o primeiro toque (aparece o botão "▶ Toque para ouvir"); anúncios do YouTube podem tocar.
 
+## Salão com várias mesas (v8, etapa 1)
+
+Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de sempre.
+
+- **Entrada:** apelido + personagem na primeira tela. "Criar salão" gera um link/código; quem recebe o link entra no mesmo salão.
+- **Salão:** cópia do bar, com 5 mesas e o balcão. Cabem **6 pessoas** ao mesmo tempo no salão (o 7º recebe "salão cheio"). Apelidos não se repetem no salão.
+- **Mesas funcionais:** tocar numa mesa livre pergunta o jogo (UNO ou Presidente) e a pessoa senta; quem sentou é o anfitrião da mesa. Mesa em espera: qualquer pessoa do salão senta tocando nela (até 6 por mesa, respeitando o limite do salão). Mesa jogando não aceita ninguém novo. Duas mesas podem jogar jogos diferentes ao mesmo tempo.
+- **Quem está só no salão** vê os personagens sentados nas mesas (com cartas nas mãos nas mesas que estão jogando), sem assistir à partida. Quem joga vê a mesa de jogo de sempre.
+- **Fim da partida:** a pessoa pode "Voltar ao salão" (continua sentada na mesa); o anfitrião da mesa chama "Jogar novamente". "Levantar da mesa" sai da mesa e fica no salão (no meio da partida vale como abandono, como antes).
+- **BarTube é do salão:** a fila toca para todos, sentados ou não, e **não para quando uma partida começa**. Quem entra depois recebe o que está tocando. O computador está no balcão do salão e no canto da mesa de jogo.
+- **Reconexão:** recarregar a página volta ao salão e à mesa (mão incluída). Quem fica 2 min desconectado sai do salão; salão sem ninguém por 10 min some, com a fila.
+- Personagens em pé ficam parados perto da entrada (andar pelo salão vem na etapa 2). Provocações no salão: etapa 3. Chat de voz: etapa 4.
+
 ## Parâmetros ajustáveis
 
 | Parâmetro | Valor | Onde |
@@ -182,4 +195,6 @@ Nenhuma regra de UNO nem de Presidente mudou. É um recurso da sala, igual nos d
 | Limite de eventos por socket | 30 por 10 s | variável `RATE_LIMIT_MAX` |
 | Janela de denúncia de UNO | 3 s | `UNO_WINDOW_MS` em `packages/shared` |
 | Fila do BarTube / intervalo entre ações | 25 itens / 0,7 s | `MEDIA_QUEUE_MAX`, `MEDIA_COOLDOWN_MS` em `packages/shared` |
+| Pessoas no salão / mesas | 6 / 5 | `HALL_MAX_MEMBERS`, `HALL_TABLE_COUNT` em `packages/shared` |
+| Tolerância de desconexão no salão / salão vazio | 2 min / 10 min | `HallManager` |
 | Remoção de jogador desconectado | 60 s | `REMOVE_AFTER_MS` (teste: variável `DISCONNECT_REMOVE_MS`) |

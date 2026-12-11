@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { SALON_H, SALON_TABLES, SALON_W } from '../art/salon.ts';
+import { SALON_H, SALON_TABLES, SALON_W, STANDING_SPOTS, tableSeats } from '../art/salon.ts';
 import { RecordingPainter } from '../art/painter.ts';
 import { drawSalon } from '../art/salon.ts';
 import { GAMES, findGame } from './games.ts';
@@ -28,6 +28,23 @@ describe('salão e lista de jogos', () => {
         const A = SALON_TABLES[a]!, B = SALON_TABLES[b]!;
         const overlap = A.x < B.x + B.w && B.x < A.x + A.w && A.y < B.y + B.h && B.y < A.y + A.h;
         assert.ok(!overlap, `mesas ${A.id} e ${B.id} se sobrepõem`);
+      }
+    }
+  });
+
+  it('cada mesa tem 6 assentos diferentes e quem está em pé não fica em cima de uma mesa', () => {
+    for (const t of SALON_TABLES) {
+      const seats = tableSeats(t);
+      assert.equal(seats.length, 6);
+      assert.equal(new Set(seats.map((s) => `${s.x},${s.y}`)).size, 6);
+      for (const s of seats) assert.ok(s.x > 20 && s.x < SALON_W - 20 && s.y > 20 && s.y < SALON_H - 20, 'assento fora do salão');
+      for (const s of seats) assert.ok(Math.abs(s.fx) + Math.abs(s.fy) === 1, 'olha para a mesa');
+    }
+    assert.equal(STANDING_SPOTS.length, 6);
+    for (const sp of STANDING_SPOTS) {
+      for (const t of SALON_TABLES) {
+        const inside = sp.x > t.x - 25 && sp.x < t.x + t.w + 25 && sp.y > t.y - 25 && sp.y < t.y + t.h + 25;
+        assert.ok(!inside, `ponto de espera em cima da mesa ${t.id}`);
       }
     }
   });

@@ -66,7 +66,12 @@ export type ErrorCode =
   | 'INVALID_LOOK'
   | 'INVALID_EMOTE'
   | 'INVALID_LINK'
-  | 'QUEUE_FULL';
+  | 'QUEUE_FULL'
+  | 'HALL_NOT_FOUND'
+  | 'HALL_FULL'
+  | 'NOT_IN_HALL'
+  | 'BAD_TABLE'
+  | 'TABLE_BUSY';
 
 /** Dados públicos de um jogador. Nunca inclui o token de sessão. */
 export interface PublicPlayer {
@@ -115,6 +120,7 @@ import type { Color, GameView } from './game.ts';
 import type { PresView } from './presidente.ts';
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
+import type { HallJoinedPayload, HallView } from './hall.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -131,6 +137,18 @@ export interface ClientToServerEvents {
   'pres:give': (payload: { actionId: string; cardIds: string[] }, ack: (res: Ack) => void) => void;
   /** O anfitrião começa a próxima partida (depois do resultado). */
   'pres:next': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
+  /** Salão: cria um salão novo (você é o primeiro a entrar). */
+  'hall:create': (payload: { nickname: string; look?: Appearance }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
+  /** Salão: entra pelo código do link. */
+  'hall:join': (payload: { code: string; nickname: string; look?: Appearance }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
+  /** Salão: retoma a sessão depois de recarregar a página ou perder a conexão. */
+  'hall:resume': (payload: { token: string }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
+  /** Salão: sai do salão (e levanta da mesa, se estiver sentado). */
+  'hall:leave': (ack: (res: Ack) => void) => void;
+  /** Salão: senta numa mesa. Mesa livre: `gameId` abre um jogo novo; mesa em espera: entra nela. */
+  'hall:sit': (payload: { table: number; gameId?: GameId }, ack: (res: Ack<JoinedPayload>) => void) => void;
+  /** Salão: troca o seu personagem (vale também na mesa, se a partida ainda não começou). */
+  'hall:look': (payload: { look: Appearance }, ack: (res: Ack) => void) => void;
   'room:create': (
     payload: { nickname: string; gameId?: GameId; look?: Appearance },
     ack: (res: Ack<JoinedPayload>) => void,
@@ -164,6 +182,8 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
+  /** Estado do salão (quem está, onde está sentado, estado das mesas). */
+  'hall:update': (hall: HallView) => void;
   /** Visão privada da partida: cada jogador recebe a sua. */
   'game:state': (view: GameView) => void;
   /** Visão privada do Presidente: cada jogador recebe a sua. */

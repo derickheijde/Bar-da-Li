@@ -12,6 +12,7 @@ import type {
   Color,
   GameAction,
   GameId,
+  HallJoinedPayload,
   JoinedPayload,
   MediaState,
   PresAction,
@@ -29,6 +30,8 @@ import {
   removePresPlayer,
 } from '@boteco/engine';
 import type { GameState, PresState } from '@boteco/engine';
+import { HallManager } from './hall.ts';
+import type { HallRecord } from './hall.ts';
 import { RoomManager } from './rooms.ts';
 import type { PlayerRecord, Result, RoomRecord } from './rooms.ts';
 import { MediaManager, youtubeTitle } from './media.ts';
@@ -43,11 +46,13 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN; // vazio = mesma origem (recomendad
 const rooms = new RoomManager({
   removeAfterMs: Number(process.env.DISCONNECT_REMOVE_MS) || undefined,
 });
+/** Salões: cada um tem várias mesas; cada mesa com jogo é uma sala acima. */
+const halls = new HallManager(rooms);
 /** Uma partida (estado autoritativo) por sala em andamento. Só existe no servidor. */
 const games = new Map<string, GameState>();
 /** Partidas do Presidente (uma por sala cujo jogo é o Presidente). */
 const presGames = new Map<string, PresState>();
-/** Fila do BarTube de cada sala (só na memória). */
+/** Fila do BarTube de cada salão (só na memória): continua tocando quando uma partida começa. */
 const media = new MediaManager({ fetchTitle: youtubeTitle });
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
 const lastWinners = new Map<string, string>();
@@ -153,13 +158,24 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
 });
 
 const channel = (code: string) => `room:${code}`;
+const hallChannel = (code: string) => `hall:${code}`;
 
 media.onChange = (code, state) => {
-  io.to(channel(code)).emit('media:state', state);
+  io.to(hallChannel(code)).emit('media:state', state);
 };
+
+const hallSigs = new Map<string, string>();
+
+function broadcastHall(hall: HallRecord): void {
+  const view = halls.view(hall);
+  hallSigs.set(hall.code, JSON.stringify(view));
+  io.to(hallChannel(hall.code)).emit('hall:update', view);
+}
 
 function broadcast(room: RoomRecord): void {
   io.to(channel(room.code)).emit('room:update', rooms.view(room));
+  const hall = halls.byRoomCode(room.code);
+  if (hall) broadcastHall(hall); // quem está só no salão vê a mesa mudar
 }
 
 /** Envia a um jogador a SUA visão da partida (nunca a de outro). */
@@ -244,7 +260,6 @@ function settleRoom(room: RoomRecord): void {
 }
 
 function dropGame(code: string, forgetWinner = true): void {
-  if (forgetWinner) media.clear(code); // sala encerrada: some a fila
   games.delete(code);
   presGames.delete(code);
   if (forgetWinner) lastWinners.delete(code);
@@ -281,11 +296,54 @@ function tokenOf(socket: GameSocket): string | null {
 function bind(socket: GameSocket, room: RoomRecord, player: PlayerRecord): JoinedPayload {
   socket.data.token = player.token;
   void socket.join(channel(room.code));
-  socket.emit('media:state', media.state(room.code)); // quem entra já recebe o que está tocando
   return {
     session: { token: player.token, playerId: player.id, roomCode: room.code },
     room: rooms.view(room),
   };
+}
+
+function hallTokenOf(socket: GameSocket): string | null {
+  const t = socket.data.hallToken as unknown;
+  return typeof t === 'string' ? t : null;
+}
+
+function bindHall(socket: GameSocket, hall: HallRecord, memberToken: string, memberId: string, table: JoinedPayload | null): HallJoinedPayload {
+  socket.data.hallToken = memberToken;
+  void socket.join(hallChannel(hall.code));
+  socket.emit('media:state', media.state(hall.code)); // quem entra já recebe o que está tocando
+  return { session: { token: memberToken, memberId, code: hall.code }, hall: halls.view(hall), table };
+}
+
+/** Levanta da mesa: a vaga some (ou vira abandono, no meio da partida) e o motor ajusta o jogo. */
+function leaveSeat(token: string): { ok: boolean; code?: string; message?: string; errorCode?: ErrorCode } {
+  const entry = rooms.getByToken(token);
+  const code = entry?.room.code;
+  const playerId = entry?.player.id;
+  const hall = code ? halls.byRoomCode(code) : undefined;
+  const res = rooms.leave(token);
+  if (!res.ok) return { ok: false, errorCode: res.code, message: res.message };
+  const room = res.value.room;
+  if (!room) {
+    if (code) dropGame(code);
+    if (hall) broadcastHall(hall);
+    return { ok: true, code };
+  }
+  // Abandono no meio da partida: a mão volta ao monte e a vez é ajustada pelo motor.
+  const game = games.get(room.code);
+  if (game && playerId) removePlayer(game, playerId);
+  const pres = presGames.get(room.code);
+  if (pres && playerId) removePresPlayer(pres, playerId);
+  broadcast(room);
+  settleRoom(room);
+  return { ok: true, code };
+}
+
+/** Quem volta no meio da partida recebe de novo a sua mão e o estado da mesa. */
+function resendGameState(socket: GameSocket, room: RoomRecord, player: PlayerRecord): void {
+  const game = games.get(room.code);
+  if (game) sendGameTo(socket.id, room, game, player.id);
+  const pres = presGames.get(room.code);
+  if (pres) sendPresTo(socket.id, pres, player.id);
 }
 
 function unbind(socket: GameSocket, code: string): void {
@@ -296,6 +354,7 @@ function unbind(socket: GameSocket, code: string): void {
 io.on('connection', (socket: GameSocket) => {
   const allowed = makeLimiter();
   socket.data.token = null;
+  socket.data.hallToken = null;
 
   /** Executa o handler só se o socket não estourou o limite. */
   const guard =
@@ -363,20 +422,129 @@ io.on('connection', (socket: GameSocket) => {
     }),
   );
 
-  /** BarTube: todo jogador da sala pode colocar links na fila, pular ou parar. */
+  // ---------------------------------------------------------------- salão
+
+  const respondHall = (ack: unknown, res: Result<{ hall: HallRecord; member: { id: string; token: string } }>) => {
+    if (!res.ok) return reply(ack, failure(res.code, res.message));
+    const { hall, member } = res.value;
+    reply(ack, { ok: true, ...bindHall(socket, hall, member.token, member.id, null) });
+    broadcastHall(hall);
+  };
+
+  socket.on(
+    'hall:create',
+    guard((payload: { nickname: string; look?: unknown }, ack: unknown) => {
+      if (hallTokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em um salão.'));
+      respondHall(ack, halls.create(payload?.nickname, socket.id, payload?.look));
+    }),
+  );
+
+  socket.on(
+    'hall:join',
+    guard((payload: { code: string; nickname: string; look?: unknown }, ack: unknown) => {
+      if (hallTokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em um salão.'));
+      respondHall(ack, halls.join(payload?.code, payload?.nickname, socket.id, payload?.look));
+    }),
+  );
+
+  socket.on(
+    'hall:resume',
+    guard((payload: { token: string }, ack: unknown) => {
+      const res = halls.resume(payload?.token, socket.id);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      const { hall, member, replacedSocketId } = res.value;
+      if (replacedSocketId) {
+        // Outra aba/dispositivo estava com esta sessão: avisa e derruba.
+        const old = io.sockets.sockets.get(replacedSocketId);
+        if (old) {
+          old.data.token = null;
+          old.data.hallToken = null;
+          old.emit('session:replaced');
+          old.disconnect(true);
+        }
+      }
+      let table: JoinedPayload | null = null;
+      let seat: { room: RoomRecord; player: PlayerRecord } | null = null;
+      if (member.roomToken) {
+        const rr = rooms.resume(member.roomToken, socket.id);
+        if (rr.ok) {
+          seat = { room: rr.value.room, player: rr.value.player };
+          table = bind(socket, rr.value.room, rr.value.player);
+        }
+      }
+      reply(ack, { ok: true, ...bindHall(socket, hall, member.token, member.id, table) });
+      broadcastHall(hall);
+      if (seat) {
+        broadcast(seat.room);
+        resendGameState(socket, seat.room, seat.player);
+      }
+    }),
+  );
+
+  socket.on(
+    'hall:sit',
+    guard((payload: { table: number; gameId?: GameId }, ack: unknown) => {
+      const token = hallTokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const res = halls.sit(token, payload?.table, payload?.gameId);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      const { room, player } = res.value;
+      reply(ack, { ok: true, ...bind(socket, room, player) });
+      broadcast(room);
+    }),
+  );
+
+  socket.on(
+    'hall:look',
+    guard((payload: { look: unknown }, ack: unknown) => {
+      const token = hallTokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const res = halls.setLook(token, payload?.look);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      broadcastHall(res.value.hall);
+      const rc = res.value.member.roomCode;
+      const room = rc ? rooms.get(rc) : undefined;
+      if (room && res.value.seated) broadcast(room);
+    }),
+  );
+
+  socket.on(
+    'hall:leave',
+    guard((ack: unknown) => {
+      const token = hallTokenOf(socket);
+      const entry = token ? halls.getByToken(token) : undefined;
+      if (!token || !entry) return reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
+      const roomToken = entry.member.roomToken;
+      if (roomToken) {
+        const rc = entry.member.roomCode;
+        leaveSeat(roomToken);
+        if (rc) unbind(socket, rc);
+      }
+      const res = halls.leave(token);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      void socket.leave(hallChannel(entry.hall.code));
+      socket.data.hallToken = null;
+      reply(ack, { ok: true });
+      if (res.value.hall) broadcastHall(res.value.hall);
+      else media.clear(entry.hall.code);
+    }),
+  );
+
+  /** BarTube: todo mundo do salão pode colocar links na fila, pular ou parar. */
   const mediaEntry = (ack: unknown) => {
-    const token = tokenOf(socket);
-    const entry = token ? rooms.getByToken(token) : undefined;
+    const token = hallTokenOf(socket);
+    const entry = token ? halls.getByToken(token) : undefined;
     if (!entry) {
-      reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      reply(ack, failure('NOT_IN_HALL', 'Você não está em nenhum salão.'));
       return null;
     }
-    return entry;
+    return { code: entry.hall.code, id: entry.member.id, nickname: entry.member.nickname };
   };
   const mediaReply = (ack: unknown, code: string, res: Result<MediaState>) => {
     if (!res.ok) return reply(ack, failure(res.code, res.message));
     reply(ack, { ok: true });
-    io.to(channel(code)).emit('media:state', res.value);
+    io.to(hallChannel(code)).emit('media:state', res.value);
   };
 
   socket.on(
@@ -384,8 +552,7 @@ io.on('connection', (socket: GameSocket) => {
     guard((payload: { url: unknown }, ack: unknown) => {
       const entry = mediaEntry(ack);
       if (!entry) return;
-      const code = entry.room.code;
-      mediaReply(ack, code, media.add(code, entry.player.id, entry.player.nickname, payload?.url));
+      mediaReply(ack, entry.code, media.add(entry.code, entry.id, entry.nickname, payload?.url));
     }),
   );
 
@@ -394,9 +561,8 @@ io.on('connection', (socket: GameSocket) => {
     guard((payload: { uid?: unknown }, ack: unknown) => {
       const entry = mediaEntry(ack);
       if (!entry) return;
-      const code = entry.room.code;
       const uid = typeof payload?.uid === 'number' ? payload.uid : undefined;
-      mediaReply(ack, code, media.next(code, entry.player.id, uid));
+      mediaReply(ack, entry.code, media.next(entry.code, entry.id, uid));
     }),
   );
 
@@ -405,8 +571,7 @@ io.on('connection', (socket: GameSocket) => {
     guard((payload: { uid?: unknown }, ack: unknown) => {
       const entry = mediaEntry(ack);
       if (!entry) return;
-      const code = entry.room.code;
-      mediaReply(ack, code, media.step(code, entry.player.id, payload?.uid));
+      mediaReply(ack, entry.code, media.step(entry.code, entry.id, payload?.uid));
     }),
   );
 
@@ -415,19 +580,18 @@ io.on('connection', (socket: GameSocket) => {
     guard((ack: unknown) => {
       const entry = mediaEntry(ack);
       if (!entry) return;
-      const code = entry.room.code;
-      mediaReply(ack, code, media.stop(code, entry.player.id));
+      mediaReply(ack, entry.code, media.stop(entry.code, entry.id));
     }),
   );
 
   socket.on(
     'media:ended',
     guard((payload: { uid?: unknown }, ack?: unknown) => {
-      const token = tokenOf(socket);
-      const entry = token ? rooms.getByToken(token) : undefined;
+      const token = hallTokenOf(socket);
+      const entry = token ? halls.getByToken(token) : undefined;
       if (!entry) return;
-      const res = media.ended(entry.room.code, payload?.uid);
-      if (res.changed) io.to(channel(entry.room.code)).emit('media:state', res.state);
+      const res = media.ended(entry.hall.code, payload?.uid);
+      if (res.changed) io.to(hallChannel(entry.hall.code)).emit('media:state', res.state);
       reply(ack, { ok: true });
     }),
   );
@@ -451,11 +615,7 @@ io.on('connection', (socket: GameSocket) => {
       const joined = bind(socket, room, player);
       reply(ack, { ok: true, ...joined });
       broadcast(room);
-      // Quem volta no meio da partida recebe de novo a sua mão e o estado da mesa.
-      const game = games.get(room.code);
-      if (game) sendGameTo(socket.id, room, game, player.id);
-      const pres = presGames.get(room.code);
-      if (pres) sendPresTo(socket.id, pres, player.id);
+      resendGameState(socket, room, player);
     }),
   );
 
@@ -466,25 +626,10 @@ io.on('connection', (socket: GameSocket) => {
       if (!token) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
       const entry = rooms.getByToken(token);
       const code = entry?.room.code;
-      const playerId = entry?.player.id;
-
-      const res = rooms.leave(token);
-      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      const res = leaveSeat(token);
+      if (!res.ok) return reply(ack, failure(res.errorCode ?? 'NOT_IN_ROOM', res.message ?? 'Não foi possível sair.'));
       if (code) unbind(socket, code);
       reply(ack, { ok: true });
-
-      const room = res.value.room;
-      if (!room) {
-        if (code) dropGame(code);
-        return;
-      }
-      // Abandono no meio da partida: a mão volta ao monte e a vez é ajustada pelo motor.
-      const game = games.get(room.code);
-      if (game && playerId) removePlayer(game, playerId);
-      const pres = presGames.get(room.code);
-      if (pres && playerId) removePresPlayer(pres, playerId);
-      broadcast(room);
-      settleRoom(room);
     }),
   );
 
@@ -657,6 +802,8 @@ io.on('connection', (socket: GameSocket) => {
   socket.on('disconnect', () => {
     const room = rooms.disconnect(socket.id);
     if (room) broadcast(room);
+    const hall = halls.disconnect(socket.id);
+    if (hall) broadcastHall(hall);
   });
 });
 
@@ -665,6 +812,22 @@ const sweeper = setInterval(() => {
   for (const code of rooms.sweep()) {
     const room = rooms.get(code);
     if (room) broadcast(room);
+  }
+  // Quem ficou muito tempo desconectado sai do salão (e da mesa); salões vazios somem com a fila.
+  const sw = halls.sweep();
+  for (const m of sw.expired) if (m.roomToken) leaveSeat(m.roomToken);
+  for (const code of sw.removed) {
+    media.clear(code);
+    hallSigs.delete(code);
+  }
+  for (const code of sw.changed) {
+    const hall = halls.get(code);
+    if (hall) broadcastHall(hall);
+  }
+  // Mesas que sumiram (sala descartada) ou mudaram sem aviso: mantém o salão em dia.
+  for (const hall of halls.all()) {
+    const sig = JSON.stringify(halls.view(hall));
+    if (hallSigs.get(hall.code) !== sig) broadcastHall(hall);
   }
   // Partidas de salas que deixaram de existir.
   for (const code of [...games.keys(), ...presGames.keys()]) {

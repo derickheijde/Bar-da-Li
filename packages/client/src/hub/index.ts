@@ -1,5 +1,6 @@
 import { h } from '../dom.ts';
-import type { HubCallbacks } from './HubScene.ts';
+import type { HallView } from '@boteco/shared';
+import type { HubCallbacks, HubHandle } from './HubScene.ts';
 
 /**
  * Controla o salão do bar (Phaser). O Phaser só é baixado na primeira vez que o salão aparece
@@ -8,7 +9,9 @@ import type { HubCallbacks } from './HubScene.ts';
  */
 export class HubController {
   readonly host: HTMLElement = h('div', { class: 'hub-canvas', 'aria-label': 'Salão do Bar da Li' });
-  private handle: { destroy(): void } | null = null;
+  private handle: HubHandle | null = null;
+  private view: HallView | null = null;
+  private meId: string | null = null;
   private starting = false;
   private failed = false;
   private callbacks: HubCallbacks;
@@ -25,6 +28,13 @@ export class HubController {
     parent.appendChild(this.host);
   }
 
+  /** Quem está no salão agora (guardado para quando o desenho terminar de carregar). */
+  setHall(view: HallView | null, meId: string | null): void {
+    this.view = view;
+    this.meId = meId;
+    this.handle?.update(view, meId);
+  }
+
   /** Garante que o salão esteja rodando (chamado a cada redesenho enquanto a tela de salão está aberta). */
   start(): void {
     if (this.handle || this.starting || this.failed) return;
@@ -34,6 +44,7 @@ export class HubController {
         // A pessoa pode ter saído do salão enquanto carregava.
         if (!this.starting || this.handle) return;
         this.handle = mod.createHub(this.host, this.callbacks);
+        this.handle.update(this.view, this.meId);
       })
       .catch((e: unknown) => {
         this.failed = true;
