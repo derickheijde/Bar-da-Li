@@ -80,6 +80,9 @@ export const api = {
   hallLeave: () => request(() => t().emitWithAck('hall:leave')),
   hallSit: (table: number, gameId?: GameId) =>
     request<JoinedPayload>(() => t().emitWithAck('hall:sit', { table, gameId })),
+  hallMove: (x: number, y: number) => {
+    socket.emit('hall:move', { x, y });
+  },
   hallLook: (look: Appearance) => request(() => t().emitWithAck('hall:look', { look })),
   resume: (token: string) =>
     request<JoinedPayload>(() => t().emitWithAck('room:resume', { token })),

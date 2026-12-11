@@ -6,6 +6,7 @@
 
 export type PoseKind =
   | 'idle'
+  | 'walk'
   | 'think'
   | 'play'
   | 'win'
@@ -75,6 +76,7 @@ export interface PoseCtx {
 /** Duração (ms) das animações que acabam sozinhas; as demais ficam até o jogo trocar a pose. */
 export const POSE_MS: Record<PoseKind, number | null> = {
   idle: null,
+  walk: null,
   think: null,
   play: 900,
   win: null,
@@ -125,6 +127,16 @@ export function poseAt(kind: PoseKind, elapsed: number, clock: number, ctx: Pose
   switch (kind) {
     case 'idle':
       return base;
+
+    case 'walk': {
+      // andando: braços balançam em oposição e o corpo balança um pouco
+      const s = Math.sin(clock / 85);
+      base.r = { ...base.r, a: base.r.a + s * 7 };
+      base.l = { ...base.l, a: base.l.a - s * 7 };
+      base.torso = s * 0.9;
+      base.tilt = s * 0.05;
+      return base;
+    }
 
     case 'think': {
       const k = ease(e / 250);

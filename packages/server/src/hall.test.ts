@@ -118,4 +118,31 @@ describe('salão', () => {
     assert.equal(a.member.look.skin, look.skin);
     assert.equal(halls.setLook(a.member.token, { x: 1 }).ok, false);
   });
+
+  it('andar: aceita passo dentro da velocidade, recusa teletransporte, parede e quem está sentado', () => {
+    const { halls, enter, advance } = setup();
+    const a = enter(null, 'Ana');
+    const b = enter(a.hall.code, 'Bia');
+    assert.notDeepEqual([a.member.x, a.member.y], [b.member.x, b.member.y], 'chegam em pontos diferentes');
+    const sx = a.member.x;
+    const sy = a.member.y;
+    advance(100);
+    const ok = halls.move(a.member.token, sx + 10, sy);
+    assert.equal(ok?.ok, true);
+    assert.equal(a.member.x, sx + 10);
+    assert.ok(a.member.fx > 0.9, 'olha para onde andou');
+    advance(100);
+    assert.equal(halls.move(a.member.token, sx + 400, sy)?.ok, false, 'teletransporte');
+    assert.equal(a.member.x, sx + 10, 'não saiu do lugar');
+    advance(1000);
+    assert.equal(halls.move(a.member.token, 500, 90)?.ok, false, 'dentro do balcão');
+    advance(100);
+    assert.equal(halls.move(a.member.token, Number.NaN, 3)?.ok, false);
+    assert.equal(halls.move('token-falso', 1, 1), null);
+    halls.sit(a.member.token, 0, 'uno');
+    advance(100);
+    assert.equal(halls.move(a.member.token, a.member.x + 5, a.member.y)?.ok, false, 'sentado não anda');
+    const pos = halls.positions(a.hall);
+    assert.equal(pos.length, 2);
+  });
 });

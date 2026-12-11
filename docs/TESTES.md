@@ -72,3 +72,10 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 5. Toque no computador do balcão, cole um link do YouTube: toca para todos. Inicie a partida da mesa 1: o vídeo continua sem reiniciar. Quem está só no salão vê os bonecos sentados com cartas.
 6. Tente tocar na mesa que está jogando: avisa que está jogando. Tente entrar com um 7º navegador: "salão cheio".
 7. Recarregue a página (F5): volta ao salão e à mesa. "Levantar da mesa" volta ao salão; "Sair do salão" volta à entrada.
+
+## Andar no salão (v8, etapa 2)
+1. No salão, use as setas ou WASD: seu boneco anda (círculo verde embaixo dele). Ele não atravessa mesas, balcão, banquetas, plantas nem o banheiro.
+2. Toque/clique no chão: ele vai sozinho, contornando os móveis. Apertar uma seta cancela o caminho.
+3. Com dois navegadores, veja o outro boneco andando com os braços balançando.
+4. Toque numa mesa e sente: o boneco desliza até a cadeira. "Levantar da mesa" devolve ele para onde estava.
+5. Digitar no campo do BarTube ou do apelido não move o boneco.

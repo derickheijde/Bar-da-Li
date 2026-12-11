@@ -1,23 +1,29 @@
 import Phaser from 'phaser';
 import { DEFAULT_LOOK } from '@boteco/shared';
-import type { HallMember, HallView } from '@boteco/shared';
+import type { HallMember, HallPos, HallView } from '@boteco/shared';
 import { drawCharacter } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
-import { restPose } from '../art/pose.ts';
+import { poseAt, restPose } from '../art/pose.ts';
 import { SALON_COMPUTER, SALON_H, SALON_TABLES, SALON_W, drawSalon } from '../art/salon.ts';
 import { placements } from './placements.ts';
 import type { Placement } from './placements.ts';
+import { easeToward, keysToVector, newWalker, stepWalker, walkTo } from './walk.ts';
+import type { Walker } from './walk.ts';
 import { findGame } from './games.ts';
 
 export interface HubCallbacks {
   onTable(tableId: number): void;
   onComputer(): void;
+  /** O seu boneco andou: informa a posição ao servidor. */
+  onMove(x: number, y: number): void;
 }
 
 export interface HubHandle {
   destroy(): void;
   /** Atualiza quem está no salão e onde (chamado a cada mudança). */
   update(view: HallView | null, meId: string | null): void;
+  /** Posições de todo mundo, como o servidor mandou. */
+  setPositions(list: HallPos[]): void;
 }
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -32,7 +38,17 @@ class HubScene extends Phaser.Scene {
   private names = new Map<string, Phaser.GameObjects.Text>();
   private plates: Phaser.GameObjects.Text[] = [];
   private placed = new Map<string, Placement>();
+  /** Última posição de cada pessoa que o servidor mandou. */
+  private server = new Map<string, HallPos>();
+  /** O que está na tela agora (suaviza o movimento). */
+  private disp = new Map<string, { x: number; y: number; fx: number; fy: number; moving: boolean }>();
+  /** O seu boneco andando (previsão local; o servidor confere). */
+  private me: Walker | null = null;
+  private keys = new Set<string>();
+  private lastSent = { x: -1, y: -1, at: 0 };
+  private downAt: { x: number; y: number } | null = null;
   private chars!: Phaser.GameObjects.Container;
+  private cleanup: Array<() => void> = [];
 
   constructor(callbacks: HubCallbacks) {
     super('hub');
@@ -74,6 +90,43 @@ class HubScene extends Phaser.Scene {
     pc.setInteractive({ useHandCursor: true });
     pc.on('pointerup', () => this.callbacks.onComputer());
 
+    // Tocar no chão: o boneco vai até lá (desviando dos móveis). Arrastar ou tocar em mesa/computador não conta.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.downAt = { x: p.x, y: p.y };
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer, over: unknown[]) => {
+      const d = this.downAt;
+      this.downAt = null;
+      if (over.length > 0 || !this.me || !d || Math.hypot(p.x - d.x, p.y - d.y) > 12) return;
+      walkTo(this.me, p.worldX, p.worldY);
+    });
+
+    // Teclado (setas e WASD), sem atrapalhar quem está digitando.
+    const typing = (): boolean => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+    };
+    const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+    const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd']);
+    const down = (e: KeyboardEvent) => {
+      const k = norm(e.key);
+      if (!MOVE_KEYS.has(k) || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      this.keys.add(k);
+      if (k.startsWith('Arrow')) e.preventDefault(); // setas não rolam a página
+    };
+    const up = (e: KeyboardEvent) => this.keys.delete(norm(e.key));
+    const blur = () => this.keys.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    this.cleanup.push(() => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    });
+    this.events.once('shutdown', () => this.cleanup.forEach((f) => f()));
+    this.events.once('destroy', () => this.cleanup.forEach((f) => f()));
+
     this.ready = true;
     this.apply();
   }
@@ -82,6 +135,22 @@ class HubScene extends Phaser.Scene {
     this.view = view;
     this.meId = meId;
     if (this.ready) this.apply();
+  }
+
+  setPositions(list: HallPos[]): void {
+    this.server = new Map(list.map((p) => [p.id, p]));
+    const mine = this.meId ? this.server.get(this.meId) : undefined;
+    if (mine && this.me && Math.hypot(mine.x - this.me.x, mine.y - this.me.y) > 70) {
+      // o servidor discordou do passo: volta para onde ele diz
+      this.me.x = mine.x;
+      this.me.y = mine.y;
+      this.me.path = [];
+    }
+  }
+
+  private meSeated(): boolean {
+    const m = this.view?.members.find((x) => x.id === this.meId);
+    return !!m && m.table !== null;
   }
 
   private apply(): void {
@@ -93,9 +162,10 @@ class HubScene extends Phaser.Scene {
         this.figures.delete(id);
         this.names.get(id)?.destroy();
         this.names.delete(id);
+        this.disp.delete(id);
       }
     }
-    this.placed = view ? placements(view) : new Map();
+    this.placed = view ? placements(view, this.server) : new Map();
     for (const m of view?.members ?? []) {
       if (!this.figures.has(m.id)) {
         const g = this.add.graphics();
@@ -107,12 +177,10 @@ class HubScene extends Phaser.Scene {
         this.chars.add(label);
         this.names.set(m.id, label);
       }
-      const pl = this.placed.get(m.id);
       const label = this.names.get(m.id);
-      if (pl && label) {
+      if (label) {
         label.setText(m.nickname);
         label.setColor(m.id === this.meId ? '#ffd37a' : '#ffffff');
-        label.setPosition(pl.x - pl.fx * 30, pl.y - pl.fy * 30 + (pl.seated ? 0 : 26));
         label.setAlpha(m.connected ? 1 : 0.5);
       }
     }
@@ -129,29 +197,73 @@ class HubScene extends Phaser.Scene {
     });
   }
 
-  /** Redesenha os personagens a cada quadro (respiração). */
-  update(time: number): void {
+  /** A cada quadro: anda, suaviza os outros e redesenha os personagens. */
+  update(time: number, delta: number): void {
     const view = this.view;
     if (!view || !this.ready) return;
+    const dt = delta / 1000;
+    this.placed = placements(view, this.server);
+
+    // Seu boneco: só anda em pé; sentado, fica no assento.
+    if (this.meId && !this.meSeated()) {
+      if (!this.me) {
+        const p = this.server.get(this.meId) ?? this.placed.get(this.meId);
+        if (p) this.me = newWalker(p.x, p.y, p.fx, p.fy);
+      }
+      if (this.me) {
+        stepWalker(this.me, dt, keysToVector(this.keys));
+        const moved = Math.hypot(this.me.x - this.lastSent.x, this.me.y - this.lastSent.y) > 0.5;
+        if (moved && time - this.lastSent.at >= 100) {
+          this.callbacks.onMove(Math.round(this.me.x), Math.round(this.me.y));
+          this.lastSent = { x: this.me.x, y: this.me.y, at: time };
+        }
+      }
+    } else {
+      this.me = null;
+      this.keys.clear();
+    }
+
     view.members.forEach((m: HallMember, i) => {
       const g = this.figures.get(m.id);
       const pl = this.placed.get(m.id);
       if (!g || !pl) return;
-      const ctx = { rest: pl.seated ? 62 : 40, reach: 112, spread: 20 };
+      let d = this.disp.get(m.id);
+      if (!d) {
+        d = { x: pl.x, y: pl.y, fx: pl.fx, fy: pl.fy, moving: false };
+        this.disp.set(m.id, d);
+      }
+      if (m.id === this.meId && this.me) {
+        d.x = this.me.x;
+        d.y = this.me.y;
+        d.fx = this.me.fx;
+        d.fy = this.me.fy;
+        d.moving = this.me.moving;
+      } else {
+        const far = Math.hypot(pl.x - d.x, pl.y - d.y) > 180;
+        easeToward(d, pl.x, pl.y, far ? 420 : pl.seated ? 160 : 190, dt);
+        if (!d.moving && pl.seated) {
+          d.fx = pl.fx;
+          d.fy = pl.fy;
+        }
+      }
+      const seatedNow = pl.seated && !d.moving;
+      const ctx = { rest: seatedNow ? 62 : 40, reach: 112, spread: 20 };
       g.clear();
       const painter = new GraphicsPainter(g);
-      if (m.id === this.meId) painter.circle(pl.x, pl.y, 24, 0x7be08f, 0.28);
+      if (m.id === this.meId) painter.circle(d.x, d.y, 24, 0x7be08f, 0.28);
       drawCharacter(painter, m.look ?? DEFAULT_LOOK, {
-        x: pl.x,
-        y: pl.y,
-        fx: pl.fx,
-        fy: pl.fy,
-        pose: restPose(ctx, time + i * 700),
+        x: d.x,
+        y: d.y,
+        fx: d.fx,
+        fy: d.fy,
+        pose: d.moving ? poseAt('walk', 0, time + i * 130, ctx) : restPose(ctx, time + i * 700),
         ctx,
-        cards: pl.cards,
+        cards: seatedNow ? pl.cards : 0,
         scale: CHAR_SCALE,
       });
       g.setAlpha(m.connected ? 1 : 0.45);
+      const label = this.names.get(m.id);
+      if (label) label.setPosition(d.x - (seatedNow ? pl.fx : 0) * 30, d.y - (seatedNow ? pl.fy * 30 : -26));
     });
   }
 }
@@ -170,5 +282,5 @@ export function createHub(host: HTMLElement, callbacks: HubCallbacks): HubHandle
     banner: false,
     scene,
   });
-  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId) };
+  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list) };
 }

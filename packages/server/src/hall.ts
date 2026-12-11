@@ -1,17 +1,20 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   HALL_MAX_MEMBERS,
+  HALL_SPAWNS,
+  HALL_SPEED,
   HALL_TABLE_COUNT,
   MAX_PLAYERS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
+  hallWalkable,
   isGameId,
   normalizeRoomCode,
   parseAppearance,
   randomAppearance,
   validateNickname,
 } from '@boteco/shared';
-import type { Appearance, ErrorCode, HallMember, HallTable, HallView } from '@boteco/shared';
+import type { Appearance, ErrorCode, HallMember, HallPos, HallTable, HallView } from '@boteco/shared';
 import type { PlayerRecord, Result, RoomManager, RoomRecord } from './rooms.ts';
 
 /**
@@ -34,6 +37,12 @@ export interface MemberRecord {
   roomCode: string | null;
   roomToken: string | null;
   playerId: string | null;
+  /** Onde está no salão (parado enquanto sentado), para onde olha e quando andou pela última vez. */
+  x: number;
+  y: number;
+  fx: number;
+  fy: number;
+  movedAt: number;
 }
 
 export interface HallRecord {
@@ -243,6 +252,38 @@ export class HallManager {
     return { ok: true, value: { hall, member, seated } };
   }
 
+  // ---------------------------------------------------------------- andar
+
+  /**
+   * Confere um passo de quem anda: precisa estar em pé, o destino precisa ser chão livre e a
+   * distância cabe na velocidade permitida. Aceito → move; recusado → o chamador manda a posição certa.
+   */
+  move(token: unknown, x: unknown, y: unknown): { ok: boolean; hall: HallRecord; member: MemberRecord } | null {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return null;
+    const { hall, member } = entry;
+    if (typeof x !== 'number' || typeof y !== 'number') return { ok: false, hall, member };
+    const t = this.now();
+    const dt = member.movedAt === 0 ? 100 : Math.min(600, Math.max(0, t - member.movedAt));
+    member.movedAt = t;
+    if (member.table !== null) return { ok: false, hall, member };
+    const dist = Math.hypot(x - member.x, y - member.y);
+    const allowed = (HALL_SPEED * dt) / 1000 * 1.6 + 8;
+    if (!hallWalkable(x, y) || dist > allowed) return { ok: false, hall, member };
+    if (dist > 0.5) {
+      member.fx = (x - member.x) / dist;
+      member.fy = (y - member.y) / dist;
+    }
+    member.x = x;
+    member.y = y;
+    hall.lastActivity = t;
+    return { ok: true, hall, member };
+  }
+
+  positions(hall: HallRecord): HallPos[] {
+    return hall.members.map((m) => ({ id: m.id, x: Math.round(m.x), y: Math.round(m.y), fx: Math.round(m.fx * 100) / 100, fy: Math.round(m.fy * 100) / 100 }));
+  }
+
   // ---------------------------------------------------------------- manutenção
 
   /**
@@ -352,12 +393,22 @@ export class HallManager {
       roomCode: null,
       roomToken: null,
       playerId: null,
+      ...this.spawnFor(hall),
+      fx: 0,
+      fy: 1,
+      movedAt: 0,
     };
     hall.members.push(member);
     hall.lastActivity = t;
     this.byToken.set(member.token, { hall, member });
     this.bySocket.set(socketId, member.token);
     return member;
+  }
+
+  /** Primeiro ponto de chegada que ninguém está ocupando. */
+  private spawnFor(hall: HallRecord): { x: number; y: number } {
+    const free = HALL_SPAWNS.find((s) => !hall.members.some((m) => Math.hypot(m.x - s.x, m.y - s.y) < 30));
+    return free ? { x: free.x, y: free.y } : { ...HALL_SPAWNS[hall.members.length % HALL_SPAWNS.length]! };
   }
 
   private removeMember(hall: HallRecord, member: MemberRecord): void {

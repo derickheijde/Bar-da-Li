@@ -1,5 +1,5 @@
 import { h } from '../dom.ts';
-import type { HallView } from '@boteco/shared';
+import type { HallPos, HallView } from '@boteco/shared';
 import type { HubCallbacks, HubHandle } from './HubScene.ts';
 
 /**
@@ -12,6 +12,7 @@ export class HubController {
   private handle: HubHandle | null = null;
   private view: HallView | null = null;
   private meId: string | null = null;
+  private positions: HallPos[] = [];
   private starting = false;
   private failed = false;
   private callbacks: HubCallbacks;
@@ -35,6 +36,12 @@ export class HubController {
     this.handle?.update(view, meId);
   }
 
+  /** Posições de todo mundo (guardadas para quando o desenho terminar de carregar). */
+  setPositions(list: HallPos[]): void {
+    this.positions = list;
+    this.handle?.setPositions(list);
+  }
+
   /** Garante que o salão esteja rodando (chamado a cada redesenho enquanto a tela de salão está aberta). */
   start(): void {
     if (this.handle || this.starting || this.failed) return;
@@ -45,6 +52,7 @@ export class HubController {
         if (!this.starting || this.handle) return;
         this.handle = mod.createHub(this.host, this.callbacks);
         this.handle.update(this.view, this.meId);
+        this.handle.setPositions(this.positions);
       })
       .catch((e: unknown) => {
         this.failed = true;

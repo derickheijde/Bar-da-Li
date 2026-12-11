@@ -10,7 +10,7 @@ import { createServer } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { Ack, Color, GameView, HallJoinedPayload, HallView, JoinedPayload, MediaState, PresView, RoomView } from '@boteco/shared';
+import type { Ack, Color, GameView, HallJoinedPayload, HallPos, HallView, JoinedPayload, MediaState, PresView, RoomView } from '@boteco/shared';
 
 const COLORS: Color[] = ['red', 'blue', 'green', 'yellow'];
 let server: ChildProcess;
@@ -342,8 +342,10 @@ describe('salão (integração real)', () => {
     hall: HallView | null = null;
     media: MediaState | null = null;
     game: GameView | null = null;
+    moves: HallPos[] = [];
     constructor() {
       this.socket = io(url, { transports: ['websocket'], forceNew: true });
+      this.socket.on('hall:moves', (m: HallPos[]) => (this.moves = m));
       this.socket.on('hall:update', (h: HallView) => (this.hall = h));
       this.socket.on('media:state', (m: MediaState) => (this.media = m));
       this.socket.on('game:state', (v: GameView) => (this.game = v));
@@ -445,6 +447,30 @@ describe('salão (integração real)', () => {
       await sleep(150);
       assert.ok(back.game, 'recebeu a própria mão de volta');
       back.socket.close();
+    } finally {
+      a.socket.close();
+      b.socket.close();
+    }
+  });
+
+  it('andar: o passo curto vale para todos e o teletransporte é corrigido', async () => {
+    const a = new Guest();
+    const b = new Guest();
+    try {
+      await Promise.all([a.ready(), b.ready()]);
+      const made = await a.call<HallJoinedPayload>('hall:create', { nickname: 'Ana' });
+      assert.ok(made.ok);
+      const joined = await b.call<HallJoinedPayload>('hall:join', { code: made.hall.code, nickname: 'Bia' });
+      assert.ok(joined.ok);
+      await sleep(250);
+      const start = a.moves.find((m) => m.id === made.session.memberId)!;
+      assert.ok(start, 'recebeu as posições ao entrar');
+      a.socket.emit('hall:move', { x: start.x + 12, y: start.y });
+      await sleep(300);
+      assert.equal(b.moves.find((m) => m.id === made.session.memberId)!.x, start.x + 12, 'Bia vê o passo da Ana');
+      a.socket.emit('hall:move', { x: start.x + 400, y: start.y });
+      await sleep(300);
+      assert.equal(a.moves.find((m) => m.id === made.session.memberId)!.x, start.x + 12, 'teletransporte voltou');
     } finally {
       a.socket.close();
       b.socket.close();

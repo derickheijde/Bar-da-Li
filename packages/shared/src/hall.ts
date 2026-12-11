@@ -18,6 +18,15 @@ export interface HallMember {
   isHost: boolean;
 }
 
+/** Onde alguém está no salão e para onde olha (quem está sentado usa o assento da mesa). */
+export interface HallPos {
+  id: string;
+  x: number;
+  y: number;
+  fx: number;
+  fy: number;
+}
+
 export type HallTableStatus = 'free' | RoomStatus;
 
 export interface HallTable {

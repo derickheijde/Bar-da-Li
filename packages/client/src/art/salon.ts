@@ -1,3 +1,4 @@
+import { HALL_SPAWNS, HALL_TABLE_CENTERS } from '@boteco/shared';
 import type { Painter } from './painter.ts';
 import { PAL, drawBottle, drawChair, drawFloor, drawLogo, drawMug, drawOldComputer, drawPlant, drawStool, drawTable, lcg } from './props.ts';
 
@@ -55,23 +56,10 @@ export function tableSeats(t: SalonTable): SalonSeat[] {
 /** O computador do balcão (clicável no salão). */
 export const SALON_COMPUTER = { x: 428, y: 74, w: 76, h: 50 } as const;
 
-/** Onde quem está em pé fica parado (perto da entrada), na ordem de chegada. */
-export const STANDING_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 320, y: 505 },
-  { x: 390, y: 535 },
-  { x: 460, y: 505 },
-  { x: 492, y: 548 },
-  { x: 300, y: 560 },
-  { x: 400, y: 575 },
-];
+/** Onde quem chega fica em pé (perto da entrada), na ordem de chegada. Vem do mapa compartilhado com o servidor. */
+export const STANDING_SPOTS: ReadonlyArray<{ x: number; y: number }> = HALL_SPAWNS;
 
-export const SALON_TABLES: SalonTable[] = [
-  mk(1, 190, 300),
-  mk(2, 610, 300),
-  mk(3, 400, 400),
-  mk(4, 190, 520),
-  mk(5, 610, 520),
-];
+export const SALON_TABLES: SalonTable[] = HALL_TABLE_CENTERS.map(([cx, cy], i) => mk(i + 1, cx, cy));
 
 const WALL = 20; // espessura da parede de cima (vista de cima)
 const SIDE = 16;

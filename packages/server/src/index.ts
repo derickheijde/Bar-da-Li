@@ -166,6 +166,9 @@ media.onChange = (code, state) => {
 
 const hallSigs = new Map<string, string>();
 
+/** Salões em que alguém andou desde o último envio (as posições saem a ~10 por segundo). */
+const movedHalls = new Set<string>();
+
 function broadcastHall(hall: HallRecord): void {
   const view = halls.view(hall);
   hallSigs.set(hall.code, JSON.stringify(view));
@@ -311,6 +314,8 @@ function bindHall(socket: GameSocket, hall: HallRecord, memberToken: string, mem
   socket.data.hallToken = memberToken;
   void socket.join(hallChannel(hall.code));
   socket.emit('media:state', media.state(hall.code)); // quem entra já recebe o que está tocando
+  socket.emit('hall:moves', halls.positions(hall));
+  movedHalls.add(hall.code);
   return { session: { token: memberToken, memberId, code: hall.code }, hall: halls.view(hall), table };
 }
 
@@ -493,6 +498,21 @@ io.on('connection', (socket: GameSocket) => {
       broadcast(room);
     }),
   );
+
+  // Andar manda muitos eventos pequenos: tem limite próprio (25 por segundo), fora do geral.
+  const moveAllowed = makeLimiter(250, 10_000);
+  socket.on('hall:move', (payload: { x?: unknown; y?: unknown }) => {
+    if (!moveAllowed()) return;
+    try {
+      const token = hallTokenOf(socket);
+      const res = token ? halls.move(token, payload?.x, payload?.y) : null;
+      if (!res) return;
+      if (res.ok) movedHalls.add(res.hall.code);
+      else socket.emit('hall:moves', halls.positions(res.hall)); // corrige quem passou do limite
+    } catch (err) {
+      console.error('[erro no hall:move]', err);
+    }
+  });
 
   socket.on(
     'hall:look',
@@ -807,6 +827,15 @@ io.on('connection', (socket: GameSocket) => {
   });
 });
 
+const moveFlusher = setInterval(() => {
+  for (const code of movedHalls) {
+    const hall = halls.get(code);
+    if (hall) io.to(hallChannel(code)).emit('hall:moves', halls.positions(hall));
+  }
+  movedHalls.clear();
+}, 100);
+moveFlusher.unref();
+
 // Libera vagas expiradas e descarta salas abandonadas.
 const sweeper = setInterval(() => {
   for (const code of rooms.sweep()) {
@@ -846,6 +875,7 @@ httpServer.listen(PORT, '0.0.0.0', () => {
 function shutdown(): void {
   console.log('Encerrando…');
   clearInterval(sweeper);
+  clearInterval(moveFlusher);
   unoClock.clearAll();
   void io.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3_000).unref();

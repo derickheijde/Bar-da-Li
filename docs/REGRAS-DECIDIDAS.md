@@ -183,7 +183,8 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - **Fim da partida:** a pessoa pode "Voltar ao salão" (continua sentada na mesa); o anfitrião da mesa chama "Jogar novamente". "Levantar da mesa" sai da mesa e fica no salão (no meio da partida vale como abandono, como antes).
 - **BarTube é do salão:** a fila toca para todos, sentados ou não, e **não para quando uma partida começa**. Quem entra depois recebe o que está tocando. O computador está no balcão do salão e no canto da mesa de jogo.
 - **Reconexão:** recarregar a página volta ao salão e à mesa (mão incluída). Quem fica 2 min desconectado sai do salão; salão sem ninguém por 10 min some, com a fila.
-- Personagens em pé ficam parados perto da entrada (andar pelo salão vem na etapa 2). Provocações no salão: etapa 3. Chat de voz: etapa 4.
+- **Andar (etapa 2):** quem está em pé anda pelo salão com as setas ou WASD, ou tocando/clicando no chão (o boneco acha o caminho desviando dos móveis). Mesas com cadeiras, balcão, banquetas, cardápio, lixeira, plantas, caixote e banheiro bloqueiam. O servidor confere cada passo (chão livre e velocidade máxima de 150 px/s); passo inválido volta o boneco para a posição certa. Quem senta vai deslizando até o assento; quem levanta volta ao ponto onde estava em pé. Os outros bonecos aparecem andando (braços balançando).
+- Banheiro: a porta fica fechada para quem anda (por enquanto). Provocações no salão: etapa 3. Chat de voz: etapa 4.
 
 ## Parâmetros ajustáveis
 
@@ -195,6 +196,7 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 | Limite de eventos por socket | 30 por 10 s | variável `RATE_LIMIT_MAX` |
 | Janela de denúncia de UNO | 3 s | `UNO_WINDOW_MS` em `packages/shared` |
 | Fila do BarTube / intervalo entre ações | 25 itens / 0,7 s | `MEDIA_QUEUE_MAX`, `MEDIA_COOLDOWN_MS` em `packages/shared` |
+| Velocidade de andar no salão | 150 px/s | `HALL_SPEED` em `packages/shared` |
 | Pessoas no salão / mesas | 6 / 5 | `HALL_MAX_MEMBERS`, `HALL_TABLE_COUNT` em `packages/shared` |
 | Tolerância de desconexão no salão / salão vazio | 2 min / 10 min | `HallManager` |
 | Remoção de jogador desconectado | 60 s | `REMOVE_AFTER_MS` (teste: variável `DISCONNECT_REMOVE_MS`) |

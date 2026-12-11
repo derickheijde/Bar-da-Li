@@ -107,6 +107,7 @@ const hub = new HubController({
     render();
   },
   onComputer: () => bartube.open(),
+  onMove: (x, y) => api.hallMove(x, y),
 });
 
 /** Mesa gráfica (Phaser): criada uma vez; tocar no monte compra, tocar no descarte abre o histórico. */
@@ -1309,6 +1310,8 @@ socket.on('hall:update', (view) => {
   state.hall = view;
   render();
 });
+
+socket.on('hall:moves', (list) => hub.setPositions(list));
 
 socket.on('media:state', (s) => bartube.onState(s));
 

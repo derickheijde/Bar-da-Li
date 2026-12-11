@@ -120,7 +120,7 @@ import type { Color, GameView } from './game.ts';
 import type { PresView } from './presidente.ts';
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
-import type { HallJoinedPayload, HallView } from './hall.ts';
+import type { HallJoinedPayload, HallPos, HallView } from './hall.ts';
 
 export interface ClientToServerEvents {
   'game:play': (
@@ -147,6 +147,8 @@ export interface ClientToServerEvents {
   'hall:leave': (ack: (res: Ack) => void) => void;
   /** Salão: senta numa mesa. Mesa livre: `gameId` abre um jogo novo; mesa em espera: entra nela. */
   'hall:sit': (payload: { table: number; gameId?: GameId }, ack: (res: Ack<JoinedPayload>) => void) => void;
+  /** Salão: informa onde o seu boneco está (até ~10 vezes por segundo). O servidor confere colisão e velocidade. */
+  'hall:move': (payload: { x: number; y: number }) => void;
   /** Salão: troca o seu personagem (vale também na mesa, se a partida ainda não começou). */
   'hall:look': (payload: { look: Appearance }, ack: (res: Ack) => void) => void;
   'room:create': (
@@ -182,6 +184,8 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
+  /** Posição de todo mundo no salão (várias vezes por segundo enquanto alguém anda). */
+  'hall:moves': (positions: HallPos[]) => void;
   /** Estado do salão (quem está, onde está sentado, estado das mesas). */
   'hall:update': (hall: HallView) => void;
   /** Visão privada da partida: cada jogador recebe a sua. */

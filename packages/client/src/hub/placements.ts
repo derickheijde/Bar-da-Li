@@ -1,4 +1,4 @@
-import type { HallView } from '@boteco/shared';
+import type { HallPos, HallView } from '@boteco/shared';
 import { SALON_TABLES, STANDING_SPOTS, tableSeats } from '../art/salon.ts';
 
 /** Onde cada pessoa aparece agora: sentada num assento da mesa ou em pé. */
@@ -13,7 +13,7 @@ export interface Placement {
 }
 
 /** Calcula a posição de cada membro (pura: serve ao desenho e aos testes). */
-export function placements(view: HallView): Map<string, Placement> {
+export function placements(view: HallView, positions?: ReadonlyMap<string, HallPos>): Map<string, Placement> {
   const out = new Map<string, Placement>();
   view.members.forEach((m, i) => {
     if (m.table !== null) {
@@ -26,8 +26,9 @@ export function placements(view: HallView): Map<string, Placement> {
         return;
       }
     }
+    const pos = positions?.get(m.id);
     const spot = STANDING_SPOTS[i % STANDING_SPOTS.length]!;
-    out.set(m.id, { x: spot.x, y: spot.y, fx: 0, fy: 1, seated: false, cards: 0 });
+    out.set(m.id, pos ? { x: pos.x, y: pos.y, fx: pos.fx, fy: pos.fy, seated: false, cards: 0 } : { x: spot.x, y: spot.y, fx: 0, fy: 1, seated: false, cards: 0 });
   });
   return out;
 }
