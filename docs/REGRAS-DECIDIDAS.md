@@ -227,3 +227,8 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - Interface neon: fundo azul-marinho com ícones discretos (controle, balão de conversa, +), roxo/violeta/azul neon, botões arredondados roxos.
 - As telas de mesa dos jogos (feltro do UNO/Presidente) ainda usam a arte clássica; no neon só a "roupa" da interface muda.
 - Também corrigido: os painéis fixos (voz, BarTube, privacidade) cobriam botões no fim da página; as telas agora têm folga embaixo.
+
+## Personagem: roupas, cabelos e cliques (v9b)
+- **Roupas** agora se distinguem: *Manga longa* (punho fino escuro, gola redonda e costura), *Jaqueta* (camiseta clara na abertura, zíper, lapelas, bolsos, faixas nos ombros e punhos listrados), *Moletom* (capuz caído, bolsão canguru, cordões e punhos canelados grossos).
+- **Cabelos novos:** *Calvo* (faixa de cabelo nas laterais e atrás, topo liso) e *Careca* (cabeça lisa e brilhante). Total de 8 estilos; a cor do cabelo não afeta o Careca.
+- **Clique perdido corrigido:** quando a tela era redesenhada (atualização do salão chegando) entre apertar e soltar o botão, o clique sumia. Agora o redesenho espera a soltura do mouse/dedo (com limite de 1,5 s por segurança).

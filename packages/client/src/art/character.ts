@@ -11,7 +11,7 @@ export const OUTFIT_COLORS = [0xd1443a, 0xf08a24, 0xe9c53a, 0x3f9b57, 0x2aa6a0, 
 export const SKIN_NAMES = ['Clara', 'Bege', 'Morena clara', 'Morena', 'Escura', 'Bem escura'];
 export const HAIR_COLOR_NAMES = ['Preto', 'Castanho escuro', 'Castanho', 'Loiro', 'Ruivo', 'Grisalho', 'Azul', 'Rosa'];
 export const OUTFIT_COLOR_NAMES = ['Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Turquesa', 'Azul', 'Roxo', 'Preto'];
-export const HAIR_STYLE_NAMES = ['Curto', 'Médio', 'Longo', 'Rabo de cavalo', 'Coque', 'Volumoso'];
+export const HAIR_STYLE_NAMES = ['Curto', 'Médio', 'Longo', 'Rabo de cavalo', 'Coque', 'Volumoso', 'Calvo', 'Careca'];
 export const OUTFIT_STYLE_NAMES = ['Camiseta', 'Manga longa', 'Jaqueta', 'Regata', 'Moletom'];
 
 const shade = (c: number, f: number): number => {
@@ -98,7 +98,10 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
   ell(-1, 0, 27, 29, 0x000000, 0.22);
 
   // capuz do moletom (atrás do pescoço)
-  if (style === 4) ell(t - 8, 0, 8, 10, shade(cloth, 0.8));
+  if (style === 4) {
+    ell(t - 7, 0, 10, 13, shade(cloth, 0.72)); // capuz caído nas costas
+    ell(t - 6, 0, 6.5, 9, shade(cloth, 0.55));
+  }
   // cabelo longo cai atrás, por cima do tronco
   const hairBack = (): void => {
     if (look.hairStyle === 2) ell(pose.headA - 9, pose.headB, 15, female ? 14 : 13, hair);
@@ -131,14 +134,53 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
     const fore = longSleeve ? cloth : skin;
     seg(sa, sb, ea, eb, 10, upper);
     seg(ea, eb, h.a, h.b, 8, fore);
+    // punho: cada roupa de manga comprida tem o seu
+    const ca = ea + (h.a - ea) * 0.7;
+    const cb = eb + (h.b - eb) * 0.7;
+    if (style === 1) seg(ca, cb, h.a, h.b, 8.4, shade(cloth, 0.72)); // manga longa: barra lisa e fina
+    if (style === 2) {
+      seg(ca, cb, h.a, h.b, 9, 0xf4f1e6); // jaqueta: punho listrado claro
+      seg(ca + (h.a - ca) * 0.35, cb + (h.b - cb) * 0.35, h.a, h.b, 9, shade(cloth, 0.6));
+    }
+    if (style === 4) {
+      seg(ca, cb, h.a, h.b, 11, shade(cloth, 0.68)); // moletom: punho canelado, mais grosso
+      seg(ca, cb, h.a, h.b, 6, shade(cloth, 0.9));
+    }
   };
   arm(-1, pose.l);
   arm(1, pose.r);
 
-  // ---- jaqueta: zíper e gola
+  // ---- manga longa: gola redonda e uma costura no ombro
+  if (style === 1) {
+    ell(t + 9, 0, 3.6, 7, shade(cloth, 0.7)); // gola
+    ell(t + 9.6, 0, 2.2, 5, skin);
+    seg(t + 2, -halfW + 3, t + 2, halfW - 3, 0.8, shade(cloth, 0.8));
+  }
+  // ---- jaqueta: abertura com camiseta clara por baixo, zíper, bolsos, gola e ombreiras
   if (style === 2) {
-    seg(t - 6, 0, t + 8, 0, 1.6, shade(cloth, 0.6));
-    poly([[t + 7, -5], [t + 11, 0], [t + 7, 5], [t + 3, 0]], shade(cloth, 1.25), 0.9);
+    poly([[t - 8, -3.2], [t + 10, -3.2], [t + 10, 3.2], [t - 8, 3.2]], 0xf4f1e6); // camiseta por baixo
+    for (const s of [-1, 1]) {
+      poly([[t - 8, s * 3.2], [t + 11, s * 3.2], [t + 11, s * 4.4], [t - 8, s * 4.4]], shade(cloth, 0.55)); // bordas
+      ell(t - 2, s * 13, 4, 5, shade(cloth, 0.68), 0.9); // bolsos
+      ell(t - 2, s * 13, 3, 4, shade(cloth, 1.0), 0.9);
+      seg(t - 3, s * (halfW - 3), t + 7, s * (halfW - 3), 2.2, 0xf4f1e6); // faixa no ombro
+    }
+    for (let k = 0; k < 6; k++) dot(t - 6 + k * 2.6, 0, 0.7, 0x8a8a8a); // dentes do zíper
+    poly([[t + 5, -7.5], [t + 12, -1.6], [t + 8.5, 0], [t + 3, -3]], shade(cloth, 1.3), 0.95); // lapelas
+    poly([[t + 5, 7.5], [t + 12, 1.6], [t + 8.5, 0], [t + 3, 3]], shade(cloth, 1.3), 0.95);
+  }
+  // ---- moletom: bolsão canguru, cordões do capuz e barra canelada
+  if (style === 4) {
+    ell(t + 1.5, 0, 6.2, 12, shade(cloth, 0.8), 0.95); // bolsão
+    ell(t + 2, 0, 5.2, 10.8, shade(cloth, 0.95));
+    seg(t - 4, -6, t + 7, -11, 1, shade(cloth, 0.6)); // aberturas das mãos
+    seg(t - 4, 6, t + 7, 11, 1, shade(cloth, 0.6));
+    ell(t + 8.6, 0, 3.2, 8, shade(cloth, 0.6)); // gola/capuz em volta do pescoço
+    ell(t + 9, 0, 2, 5.2, skin);
+    seg(t + 9, -3.5, t + 14, -4, 1.4, 0xf4f1e6); // cordões
+    seg(t + 9, 3.5, t + 14, 4, 1.4, 0xf4f1e6);
+    dot(t + 14.2, -4, 1.2, 0xf4f1e6);
+    dot(t + 14.2, 4, 1.2, 0xf4f1e6);
   }
 
   // ---- cartas fechadas na mão (leque)
@@ -227,11 +269,21 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
       hd(-3.5, 0, 6.2, shade(hair, 1.15));
       hd(-3.5, 0, 3.4, shade(hair, 0.85));
       break;
+    case 6: // calvo: sem cabelo no topo, só uma faixa nas laterais e atrás, e uma entrada na testa
+      for (let k = -3; k <= 3; k++) hd(-headR + 2.8 + Math.abs(k) * 0.7, k * 3.6, 3.4, hair);
+      hd(-1.5, -headR + 2, 3.6, hair);
+      hd(-1.5, headR - 2, 3.6, hair);
+      hd(-1, 0, headR - 3.2, shade(skin, 1.05)); // careca do topo
+      break;
+    case 7: // careca: cabeça lisa e brilhante
+      hd(-1, 0, headR - 1, shade(skin, 1.04));
+      hd(-3.5, -3.5, 3.2, 0xffffff, 0.35);
+      break;
     default:
       hd(-3.5, 0, headR + 4.2, hair);
       break;
   }
-  hd(-4, -3, 3, shade(hair, 1.35), 0.35); // brilho
+  if (look.hairStyle < 6) hd(-4, -3, 3, shade(hair, 1.35), 0.35); // brilho
 }
 
 /** Desenha só o personagem, sentado de frente para cima (usado no editor e nas listas). */

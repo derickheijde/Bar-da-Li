@@ -9,7 +9,7 @@ export type Body = (typeof BODIES)[number];
 /** Quantidade de opções de cada traço (a arte do cliente tem a mesma quantidade). */
 export const LOOK_COUNTS = {
   skin: 6,
-  hairStyle: 6,
+  hairStyle: 8,
   hairColor: 8,
   outfitStyle: 5,
   outfitColor: 8,

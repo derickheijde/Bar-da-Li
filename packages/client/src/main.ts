@@ -1242,7 +1242,28 @@ function loadingScreen(): HTMLElement {
   return h('main', { class: 'screen' }, brand(HUB_NAME, 'Abrindo as portas…'), h('p', { class: 'center muted' }, 'Conectando ao bar…'));
 }
 
+/**
+ * Redesenhar a tela no meio de um clique derrubava o clique (o botão apertado some antes de soltar).
+ * Enquanto o dedo/mouse está apertado, o redesenho espera a soltura.
+ */
+let pressedAt = 0;
+let renderPending = false;
+const PRESS_MAX_MS = 1500; // se a soltura se perder (soltou fora da janela), não trava a tela
+document.addEventListener('pointerdown', () => { pressedAt = Date.now(); }, true);
+const released = (): void => {
+  pressedAt = 0;
+  if (renderPending) setTimeout(() => { if (renderPending && pressedAt === 0) render(); }, 0); // depois do "click"
+};
+document.addEventListener('pointerup', released, true);
+document.addEventListener('pointercancel', released, true);
+
 function render(): void {
+  if (pressedAt !== 0 && Date.now() - pressedAt < PRESS_MAX_MS) {
+    renderPending = true;
+    setTimeout(() => { if (renderPending) render(); }, PRESS_MAX_MS - (Date.now() - pressedAt) + 20);
+    return;
+  }
+  renderPending = false;
   const active = document.activeElement as HTMLElement | null;
   const focusId = active?.id ?? null;
   const selStart = (active as HTMLInputElement | null)?.selectionStart ?? null;

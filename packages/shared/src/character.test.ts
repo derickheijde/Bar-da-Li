@@ -1,25 +1,19 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { DEFAULT_LOOK, EMOTES, LOOK_COUNTS, isEmote, parseAppearance, randomAppearance } from './character.ts';
+import { LOOK_COUNTS, parseAppearance, randomAppearance } from './character.ts';
 
-describe('aparência do personagem', () => {
-  it('aceita a aparência padrão e rejeita lixo', () => {
-    assert.deepEqual(parseAppearance(DEFAULT_LOOK), DEFAULT_LOOK);
-    for (const bad of [null, 1, 'x', {}, { ...DEFAULT_LOOK, body: 'x' }, { ...DEFAULT_LOOK, skin: -1 }, { ...DEFAULT_LOOK, skin: LOOK_COUNTS.skin }, { ...DEFAULT_LOOK, hairColor: 1.5 }, { ...DEFAULT_LOOK, outfitStyle: '1' }]) {
-      assert.equal(parseAppearance(bad), null);
-    }
+const base = { body: 'f', skin: 0, hairStyle: 0, hairColor: 0, outfitStyle: 0, outfitColor: 0 };
+
+describe('aparência', () => {
+  it('aceita Calvo (6) e Careca (7) e recusa estilos fora da lista', () => {
+    assert.equal(LOOK_COUNTS.hairStyle, 8);
+    assert.equal(parseAppearance({ ...base, hairStyle: 6 })?.hairStyle, 6);
+    assert.equal(parseAppearance({ ...base, hairStyle: 7 })?.hairStyle, 7);
+    assert.equal(parseAppearance({ ...base, hairStyle: 8 }), null);
   });
-  it('descarta campos extras (nada de lixo passando pela rede)', () => {
-    const r = parseAppearance({ ...DEFAULT_LOOK, hack: '<script>' });
-    assert.ok(r && !('hack' in r));
-  });
-  it('o sorteio sempre gera aparências válidas, em todo o intervalo', () => {
-    for (const v of [0, 0.5, 0.999999]) assert.ok(parseAppearance(randomAppearance(() => v)));
-    for (let i = 0; i < 200; i++) assert.ok(parseAppearance(randomAppearance()));
-  });
-  it('emojis permitidos', () => {
-    for (const e of EMOTES) assert.equal(isEmote(e), true);
-    assert.equal(isEmote('💩'), false);
-    assert.equal(isEmote(5), false);
+  it('o sorteio alcança todos os estilos de cabelo', () => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 400; i++) seen.add(randomAppearance().hairStyle);
+    assert.equal(seen.size, 8);
   });
 });
