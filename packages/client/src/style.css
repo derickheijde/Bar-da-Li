@@ -665,3 +665,19 @@ button.link {
 .voice-mic.off { background: #b3261e; }
 .voice-err { color: #ffb4a8; font-size: 12px; }
 @media (max-width: 640px) { .voice-panel { left: 6px; bottom: 6px; } }
+
+/* ---------- privacidade e regras ---------- */
+.legal-link {
+  position: fixed; right: 8px; bottom: 6px; z-index: 40; background: rgba(20, 10, 4, .45); color: #fff;
+  border: 0; border-radius: 8px; padding: 3px 8px; font: 11px system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-decoration: underline; cursor: pointer; opacity: .75;
+}
+.legal-link:hover, .legal-link:focus-visible { opacity: 1; }
+.legal-back { z-index: 1000; }
+.legal-modal h4 { margin: 14px 0 4px; }
+.legal-modal p { margin: 4px 0; line-height: 1.4; }
+.legal-modal .primary { margin-top: 14px; }
+.voice-note { margin: 0; font-size: 12px; line-height: 1.35; }
+
+.voice-hide { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; opacity: .9; }
+.voice-hide input { margin: 0; }

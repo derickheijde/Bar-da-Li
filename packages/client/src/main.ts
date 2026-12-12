@@ -48,6 +48,7 @@ import { emotePanelFor } from './character/emotePanel.ts';
 import type { EmoteCtx } from './character/emotePanel.ts';
 import { BarTube } from './media/bartube.ts';
 import { VoiceChat } from './voice/voice.ts';
+import { Legal } from './legal/legal.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -138,6 +139,9 @@ const mediaApi = {
   stop: () => api.mediaStop(),
   ended: (uid: number) => api.mediaEnded(uid),
 };
+
+/** Link e janela de privacidade/regras (ficam no <body>). */
+new Legal();
 
 /** Chat de voz do salão (painel no <body>, como o BarTube). */
 const voice = new VoiceChat();

@@ -211,3 +211,10 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - Rede: usa STUN gratuito do Google. Em algumas redes (4G corporativo, firewalls rígidos) a conexão direta falha; nesse caso configure um servidor TURN no Render com as variáveis `TURN_URLS` (lista separada por vírgula, ex. `turn:meu.servidor:3478`), `TURN_USERNAME` e `TURN_CREDENTIAL`.
 - **Lista de voz (estilo Discord)**: à esquerda, meio transparente, mostra quem está na voz (visível a todos no salão). A bolinha verde pisca quando a pessoa fala (o indicador de fala só funciona para quem está na voz, pois depende de ouvir o áudio). Botão de silenciar por pessoa fica na lista.
 - **Sair do salão**: botão "🚪 Sair do salão" no topo, à esquerda da barra do salão (o canto direito pode ficar coberto pelo player do BarTube).
+
+## Privacidade e regras (v8)
+- Link "Privacidade e regras" no canto inferior direito de qualquer tela; abre política de privacidade curta (LGPD: dados usados, voz/IP, TURN, YouTube, direitos) e regras de convivência. Textos em `packages/client/src/legal/text.ts`.
+- Aviso antes da primeira entrada na voz (áudio direto, não gravado, IP visível aos participantes); depois de aceito fica lembrado no navegador.
+- Contato: "a pessoa que administra o site e te convidou" (sem e-mail publicado; edite `legal/text.ts` para colocar um).
+- **Esconder meu IP** (opcional, por pessoa, no painel de voz; lembrado no navegador): usa `iceTransportPolicy: 'relay'`, então o áudio da pessoa passa só pelo servidor TURN e os outros veem apenas o IP dele. Gasta mais da cota do TURN (20 GB/mês no Metered grátis; chamada de 6 em malha ≈ 17–33 h se todos ocultarem). Sem TURN configurado, a opção recusa entrar e avisa.
+- BarTube mantido como está (player em youtube.com). Sem banner de cookies: o site não usa cookies próprios nem rastreadores; o YouTube é citado na política.

@@ -8,6 +8,22 @@ export interface VoiceApi {
   signal(to: string, data: VoiceSignal): void;
 }
 
+const NOTICE_KEY = 'boteco:voice-notice';
+const HIDE_IP_KEY = 'boteco:voice-hideip';
+
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** O servidor de rede inclui um TURN (retransmissão)? Sem ele não dá para esconder o IP. */
+function hasTurn(servers: VoiceIceServer[]): boolean {
+  return servers.some((s) => (Array.isArray(s.urls) ? s.urls : [s.urls]).some((u) => /^turns?:/i.test(u)));
+}
+
 interface Peer {
   pc: RTCPeerConnection;
   audio: HTMLAudioElement;
@@ -33,6 +49,11 @@ export class VoiceChat {
   private ids: string[] = [];
   private joined = false;
   private busy = false;
+  /** Mostrando o aviso de privacidade antes da primeira vez na voz. */
+  private confirming = false;
+  /** "Esconder meu IP": só usa o servidor de retransmissão (gasta mais da cota dele). */
+  private hideIp = readFlag(HIDE_IP_KEY);
+  private hiding = false;
   private seenSelf = false;
   private micOn = true;
   private ice: VoiceIceServer[] = [];
@@ -71,6 +92,7 @@ export class VoiceChat {
     this.api = null;
     this.ids = [];
     this.error = '';
+    this.confirming = false;
     this.root.hidden = true;
     this.list.hidden = true;
     this.onSpeaking([]);
@@ -135,6 +157,31 @@ export class VoiceChat {
 
   // ------------------------------------------------------------------ entrar e sair
 
+  /** Primeiro clique: mostra o aviso (uma vez por navegador); depois entra direto. */
+  private askJoin(): void {
+    let seen = false;
+    try {
+      seen = localStorage.getItem(NOTICE_KEY) === '1';
+    } catch {
+      /* sem armazenamento: mostra sempre */
+    }
+    if (seen) void this.join();
+    else {
+      this.confirming = true;
+      this.render();
+    }
+  }
+
+  private acceptNotice(): void {
+    try {
+      localStorage.setItem(NOTICE_KEY, '1');
+    } catch {
+      /* sem armazenamento */
+    }
+    this.confirming = false;
+    void this.join();
+  }
+
   private async join(): Promise<void> {
     if (this.joined || this.busy || !this.api) return;
     this.busy = true;
@@ -159,10 +206,17 @@ export class VoiceChat {
       this.error = res.message;
       return this.abortJoin();
     }
+    if (this.hideIp && !hasTurn(res.iceServers)) {
+      // Sem servidor de retransmissão não há como esconder o IP: não entra (e avisa).
+      await api.leave().catch(() => {});
+      this.error = 'Não dá para esconder o IP: o servidor de retransmissão não está configurado. Desative a opção para entrar.';
+      return this.abortJoin();
+    }
     this.joined = true;
     this.busy = false;
     this.seenSelf = false;
     this.micOn = true;
+    this.hiding = this.hideIp;
     this.ice = res.iceServers;
     this.setupContext();
     for (const id of res.peers) await this.call(id);
@@ -195,6 +249,7 @@ export class VoiceChat {
     this.ctx = null;
     this.myAnalyser = null;
     this.joined = false;
+    this.hiding = false;
     this.busy = false;
     this.seenSelf = false;
     this.mySpeaking = false;
@@ -221,7 +276,7 @@ export class VoiceChat {
   }
 
   private makePeer(id: string): Peer {
-    const pc = new RTCPeerConnection({ iceServers: this.ice });
+    const pc = new RTCPeerConnection({ iceServers: this.ice, iceTransportPolicy: this.hiding ? 'relay' : 'all' });
     const audio = new Audio();
     audio.autoplay = true;
     const peer: Peer = { pc, audio, pending: [], remoteSet: false, level: 0, speaking: false, analyser: null, source: null, muted: false, state: 'new' };
@@ -356,22 +411,49 @@ export class VoiceChat {
     this.render();
   }
 
+  private hideToggle(): HTMLElement {
+    const box = h('input', { type: 'checkbox', checked: this.hideIp, onchange: (e: Event) => this.setHideIp((e.target as HTMLInputElement).checked) });
+    return h('label', { class: 'voice-hide', title: 'Todo o seu áudio passa pelo servidor de retransmissão: os outros não veem seu IP, mas gasta mais da cota do servidor.' }, box, h('span', {}, '🕶 Esconder meu IP'));
+  }
+
+  private setHideIp(on: boolean): void {
+    this.hideIp = on;
+    try {
+      localStorage.setItem(HIDE_IP_KEY, on ? '1' : '0');
+    } catch {
+      /* sem armazenamento */
+    }
+  }
+
   private render(): void {
     if (!this.api) return;
     this.renderList();
     const kids: Array<Node | null> = [];
     const count = this.ids.length;
-    if (!this.joined) {
+    if (!this.joined && this.confirming) {
+      kids.push(
+        h('div', { class: 'voice-title' }, 'Antes de entrar'),
+        h('p', { class: 'voice-note' }, 'O áudio vai direto entre os participantes: não é gravado nem passa pelo servidor, e os outros na chamada podem ver o seu endereço de IP (a menos que você ative "Esconder meu IP").'),
+        h(
+          'div',
+          { class: 'voice-actions' },
+          h('button', { class: 'btn voice-accept', type: 'button', onclick: () => this.acceptNotice() }, 'Entendi, entrar'),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => { this.confirming = false; this.render(); } }, 'Cancelar'),
+        ),
+        this.hideToggle(),
+      );
+    } else if (!this.joined) {
       kids.push(
         h(
           'button',
-          { class: 'btn voice-join', type: 'button', disabled: this.busy, onclick: () => void this.join() },
+          { class: 'btn voice-join', type: 'button', disabled: this.busy, onclick: () => this.askJoin() },
           this.busy ? 'Ligando…' : '🎤 Entrar na voz',
         ),
+        this.hideToggle(),
       );
     } else {
       kids.push(
-        h('div', { class: 'voice-title' }, `Na voz (${count})`),
+        h('div', { class: 'voice-title' }, `Na voz (${count})` + (this.hiding ? ' · IP oculto' : '')),
         h(
           'div',
           { class: 'voice-actions' },
