@@ -48,7 +48,7 @@ export function drawFloor(p: Painter, x: number, y: number, w: number, h: number
 }
 
 /** Mapeia um retângulo do desenho local (cadeira "olhando para baixo") para o lado pedido. */
-function mapRect(side: Side, cx: number, cy: number, u: number, v: number, w: number, h: number) {
+export function mapRect(side: Side, cx: number, cy: number, u: number, v: number, w: number, h: number) {
   switch (side) {
     case 'top':
       return { x: cx + u, y: cy + v, w, h };

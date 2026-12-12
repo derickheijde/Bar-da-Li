@@ -92,3 +92,8 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 3. "Mudo" cala o seu microfone; 🔊/🔇 ao lado de um nome silencia só para você.
 4. Sentar numa mesa e começar um jogo: a voz continua. "Sair" ou sair do salão desliga o microfone.
 5. Três a seis pessoas: todas se ouvem. Se alguém aparecer com "⚠", a rede dele bloqueia conexão direta (veja TURN em REGRAS-DECIDIDAS).
+
+## Visual Neon
+1. No salão, clique em "🎨 Visual: Clássico" (ou no mesmo botão do rodapé): o bar e a interface trocam para o neon na hora; clique de novo para voltar.
+2. Recarregue a página: o visual escolhido continua.
+3. No neon, confira: mesas, cadeiras e computador nos mesmos lugares; luzes pulsando; andar, sentar e clicar nas mesas funcionam igual.

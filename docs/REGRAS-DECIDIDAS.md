@@ -218,3 +218,12 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - Contato: "a pessoa que administra o site e te convidou" (sem e-mail publicado; edite `legal/text.ts` para colocar um).
 - **Esconder meu IP** (opcional, por pessoa, no painel de voz; lembrado no navegador): usa `iceTransportPolicy: 'relay'`, então o áudio da pessoa passa só pelo servidor TURN e os outros veem apenas o IP dele. Gasta mais da cota do TURN (20 GB/mês no Metered grátis; chamada de 6 em malha ≈ 17–33 h se todos ocultarem). Sem TURN configurado, a opção recusa entrar e avisa.
 - BarTube mantido como está (player em youtube.com). Sem banner de cookies: o site não usa cookies próprios nem rastreadores; o YouTube é citado na política.
+
+## Visual Neon (v9)
+- Duas versões do bar, à escolha de cada jogador: **Clássico** (boteco) e **Neon** (lounge futurista). Botão "🎨 Visual: …" no salão e no rodapé de qualquer tela; a escolha fica salva no navegador (`boteco:theme`) e vale só para quem escolheu.
+- O salão neon é desenhado em `art/salonNeon.ts` com **as mesmas medidas e posições** do clássico (mesas, cadeiras, balcão, banquetas, computador do BarTube, plantas, banheiro, entrada). Colisão, assentos e áreas clicáveis são os mesmos nas duas versões; só mudam cores, materiais e luzes.
+- Neon: piso azul-marinho quase preto; mesas de madeira escura com borda/LEDs/anel luminoso; cadeiras lounge violeta com friso neon; PC futurista (tela holográfica, teclado e mouse luminosos); plantas e móveis com contorno brilhante; garrafas e canecas luminosas; placas de neon (os 4 naipes do baralho no lugar do cardápio, "BAR DA LI", joystick); poças de luz no chão.
+- Efeitos animados (só no neon): halos que pulsam (placa, geladeira, tela do PC, anel de cada mesa, entrada) e letreiro da parede que falha de vez em quando.
+- Interface neon: fundo azul-marinho com ícones discretos (controle, balão de conversa, +), roxo/violeta/azul neon, botões arredondados roxos.
+- As telas de mesa dos jogos (feltro do UNO/Presidente) ainda usam a arte clássica; no neon só a "roupa" da interface muda.
+- Também corrigido: os painéis fixos (voz, BarTube, privacidade) cobriam botões no fim da página; as telas agora têm folga embaixo.

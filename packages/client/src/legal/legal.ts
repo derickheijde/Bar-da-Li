@@ -1,5 +1,11 @@
 import { h } from '../dom.ts';
+import { currentTheme, onThemeChange, toggleTheme } from '../theme.ts';
 import { PRIVACY_SECTIONS, RULES_SECTION } from './text.ts';
+
+/** Texto do botão de visual (diz para qual versão vai trocar). */
+export function themeLabel(): string {
+  return currentTheme() === 'neon' ? '🎨 Visual: Neon' : '🎨 Visual: Clássico';
+}
 
 /**
  * Link "Privacidade e regras" no canto da tela (fica no <body>, então aparece em qualquer tela)
@@ -7,13 +13,16 @@ import { PRIVACY_SECTIONS, RULES_SECTION } from './text.ts';
  */
 export class Legal {
   private link = h('button', { type: 'button', class: 'legal-link', onclick: () => this.open() }, 'Privacidade e regras');
+  private themeBtn = h('button', { type: 'button', class: 'legal-link theme-link', title: 'Trocar o visual do bar', onclick: () => { toggleTheme(); } }, themeLabel());
+  private bar = h('div', { class: 'legal-bar' }, this.themeBtn, this.link);
   private modal: HTMLElement | null = null;
   private onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') this.close();
   };
 
   constructor() {
-    document.body.appendChild(this.link);
+    document.body.appendChild(this.bar);
+    onThemeChange(() => { this.themeBtn.textContent = themeLabel(); });
   }
 
   open(): void {

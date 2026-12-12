@@ -6,6 +6,9 @@ import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote, restPose } from '../art/pose.ts';
 import type { PoseCtx, PoseKind } from '../art/pose.ts';
 import { SALON_COMPUTER, SALON_H, SALON_TABLES, SALON_W, drawSalon } from '../art/salon.ts';
+import { drawNeonLights, drawSalonNeon } from '../art/salonNeon.ts';
+import { currentTheme, onThemeChange } from '../theme.ts';
+import type { Theme } from '../theme.ts';
 import { placements } from './placements.ts';
 import type { Placement } from './placements.ts';
 import { easeToward, keysToVector, newWalker, stepWalker, walkTo } from './walk.ts';
@@ -42,6 +45,13 @@ class HubScene extends Phaser.Scene {
   private figures = new Map<string, Phaser.GameObjects.Graphics>();
   private names = new Map<string, Phaser.GameObjects.Text>();
   private plates: Phaser.GameObjects.Text[] = [];
+  /** Fundo do salão (redesenhado quando o visual muda) e as luzes neon animadas por cima dele. */
+  private bg!: Phaser.GameObjects.Container;
+  private lights: Phaser.GameObjects.Graphics | null = null;
+  private lightsPainter: GraphicsPainter | null = null;
+  private plateGfx: Array<{ g: Phaser.GameObjects.Graphics; cx: number; cy: number }> = [];
+  private hoverGfx: Array<{ g: Phaser.GameObjects.Graphics; t: (typeof SALON_TABLES)[number] }> = [];
+  private theme: Theme = currentTheme();
   private placed = new Map<string, Placement>();
   /** Última posição de cada pessoa que o servidor mandou. */
   private server = new Map<string, HallPos>();
@@ -65,24 +75,21 @@ class HubScene extends Phaser.Scene {
   }
 
   create(): void {
-    const bg = this.add.container(0, 0);
-    drawSalon(new PhaserPainter(this, bg));
+    this.bg = this.add.container(0, 0);
+    this.lights = this.add.graphics();
+    this.lightsPainter = new GraphicsPainter(this.lights);
     this.chars = this.add.container(0, 0);
 
     for (const t of SALON_TABLES) {
       // Brilho ao passar o dedo/mouse em cima da mesa
       const glow = this.add.graphics();
-      glow.fillStyle(0xffffff, 0.16);
-      glow.fillRoundedRect(t.x, t.y, t.w, t.h, 16);
-      glow.lineStyle(4, 0xffd37a, 1);
-      glow.strokeRoundedRect(t.x, t.y, t.w, t.h, 16);
       glow.setVisible(false);
+      this.hoverGfx.push({ g: glow, t });
 
       const cx = t.table.x + t.table.w / 2;
       const cy = t.table.y + t.table.h / 2;
       const plate = this.add.graphics();
-      plate.fillStyle(0x2a1608, 0.9);
-      plate.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
+      this.plateGfx.push({ g: plate, cx, cy });
       this.plates.push(
         this.add.text(cx, cy + 22, t.label, { fontFamily: FONT, fontSize: '11px', color: '#ffd37a', fontStyle: 'bold' }).setOrigin(0.5),
       );
@@ -133,6 +140,13 @@ class HubScene extends Phaser.Scene {
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
     });
+    this.paintTheme();
+    this.cleanup.push(
+      onThemeChange((th) => {
+        this.theme = th;
+        this.paintTheme();
+      }),
+    );
     this.events.once('shutdown', () => this.cleanup.forEach((f) => f()));
     this.events.once('destroy', () => this.cleanup.forEach((f) => f()));
 
@@ -261,6 +275,37 @@ class HubScene extends Phaser.Scene {
     });
   }
 
+  /** Desenha o salão no visual escolhido (clássico ou neon): mesmas posições, só muda a aparência. */
+  private paintTheme(): void {
+    const neon = this.theme === 'neon';
+    this.bg.removeAll(true);
+    const painter = new PhaserPainter(this, this.bg);
+    if (neon) drawSalonNeon(painter);
+    else drawSalon(painter);
+    this.lights?.clear();
+    this.lights?.setVisible(neon);
+    for (const { g, cx, cy } of this.plateGfx) {
+      g.clear();
+      if (neon) {
+        g.fillStyle(0x0b1030, 0.92);
+        g.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
+        g.lineStyle(1.5, 0x8b5cf6, 1);
+        g.strokeRoundedRect(cx - 40, cy + 12, 80, 20, 8);
+      } else {
+        g.fillStyle(0x2a1608, 0.9);
+        g.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
+      }
+    }
+    for (const pl of this.plates) pl.setColor(neon ? '#a5f3fc' : '#ffd37a');
+    for (const { g, t } of this.hoverGfx) {
+      g.clear();
+      g.fillStyle(neon ? 0x8b5cf6 : 0xffffff, neon ? 0.2 : 0.16);
+      g.fillRoundedRect(t.x, t.y, t.w, t.h, 16);
+      g.lineStyle(4, neon ? 0x22d3ee : 0xffd37a, 1);
+      g.strokeRoundedRect(t.x, t.y, t.w, t.h, 16);
+    }
+  }
+
   setSpeaking(ids: string[]): void {
     this.speaking = new Set(ids);
   }
@@ -356,6 +401,10 @@ class HubScene extends Phaser.Scene {
       if (label) label.setPosition(d.x - (seatedNow ? pl.fx : 0) * 30, d.y - (seatedNow ? pl.fy * 30 : -26));
     });
     this.drawRings(time);
+    if (this.theme === 'neon' && this.lights && this.lightsPainter) {
+      this.lights.clear();
+      drawNeonLights(this.lightsPainter, time);
+    }
   }
 }
 

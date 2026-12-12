@@ -48,7 +48,8 @@ import { emotePanelFor } from './character/emotePanel.ts';
 import type { EmoteCtx } from './character/emotePanel.ts';
 import { BarTube } from './media/bartube.ts';
 import { VoiceChat } from './voice/voice.ts';
-import { Legal } from './legal/legal.ts';
+import { Legal, themeLabel } from './legal/legal.ts';
+import { toggleTheme } from './theme.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -480,6 +481,7 @@ function hallScreen(hall: HallView): HTMLElement {
       'div',
       { class: 'hall-actions' },
       h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
+      h('button', { type: 'button', class: 'secondary', title: 'Trocar entre o bar clássico e o neon', onClick: () => { toggleTheme(); render(); } }, themeLabel()),
     ),
     state.pickTable !== null && tableModal(hall, state.pickTable),
     state.showLook && lookModal(),
