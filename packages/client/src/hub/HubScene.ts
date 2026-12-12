@@ -47,8 +47,8 @@ class HubScene extends Phaser.Scene {
   private plates: Phaser.GameObjects.Text[] = [];
   /** Fundo do salão (redesenhado quando o visual muda) e as luzes neon animadas por cima dele. */
   private bg!: Phaser.GameObjects.Container;
-  private lights: Phaser.GameObjects.Graphics | null = null;
-  private lightsPainter: GraphicsPainter | null = null;
+  private neonLayer: Phaser.GameObjects.Graphics | null = null;
+  private neonPainter: GraphicsPainter | null = null;
   private plateGfx: Array<{ g: Phaser.GameObjects.Graphics; cx: number; cy: number }> = [];
   private hoverGfx: Array<{ g: Phaser.GameObjects.Graphics; t: (typeof SALON_TABLES)[number] }> = [];
   private theme: Theme = currentTheme();
@@ -76,8 +76,8 @@ class HubScene extends Phaser.Scene {
 
   create(): void {
     this.bg = this.add.container(0, 0);
-    this.lights = this.add.graphics();
-    this.lightsPainter = new GraphicsPainter(this.lights);
+    this.neonLayer = this.add.graphics();
+    this.neonPainter = new GraphicsPainter(this.neonLayer);
     this.chars = this.add.container(0, 0);
 
     for (const t of SALON_TABLES) {
@@ -282,8 +282,8 @@ class HubScene extends Phaser.Scene {
     const painter = new PhaserPainter(this, this.bg);
     if (neon) drawSalonNeon(painter);
     else drawSalon(painter);
-    this.lights?.clear();
-    this.lights?.setVisible(neon);
+    this.neonLayer?.clear();
+    this.neonLayer?.setVisible(neon);
     for (const { g, cx, cy } of this.plateGfx) {
       g.clear();
       if (neon) {
@@ -401,9 +401,9 @@ class HubScene extends Phaser.Scene {
       if (label) label.setPosition(d.x - (seatedNow ? pl.fx : 0) * 30, d.y - (seatedNow ? pl.fy * 30 : -26));
     });
     this.drawRings(time);
-    if (this.theme === 'neon' && this.lights && this.lightsPainter) {
-      this.lights.clear();
-      drawNeonLights(this.lightsPainter, time);
+    if (this.theme === 'neon' && this.neonLayer && this.neonPainter) {
+      this.neonLayer.clear();
+      drawNeonLights(this.neonPainter, time);
     }
   }
 }
