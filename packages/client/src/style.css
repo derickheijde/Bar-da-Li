@@ -643,7 +643,19 @@ button.link {
 .voice-panel[hidden] { display: none; }
 .voice-title { font-weight: 700; letter-spacing: .5px; }
 .voice-who { opacity: .85; font-size: 12px; }
+.voice-list {
+  position: fixed; left: 8px; top: 96px; z-index: 55; width: 170px; max-width: 40vw;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 10px;
+  background: rgba(20, 10, 4, .5); color: #fff; opacity: .85;
+  font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.7);
+}
+.voice-list:hover { opacity: 1; background: rgba(20, 10, 4, .7); }
+.voice-list[hidden] { display: none; }
 .voice-row { display: flex; align-items: center; gap: 6px; }
+@keyframes voice-blink { 0%, 100% { opacity: 1; transform: scale(1.15); } 50% { opacity: .35; transform: scale(.9); } }
+.voice-row.speaking .voice-dot { animation: voice-blink .5s ease-in-out infinite; }
+@media (max-width: 640px) { .voice-list { top: 70px; width: 130px; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .voice-row.speaking .voice-dot { animation: none; } }
 .voice-dot { width: 10px; height: 10px; border-radius: 50%; background: #6b5a48; flex: none; }
 .voice-row.speaking .voice-dot { background: #7dff9a; box-shadow: 0 0 6px #7dff9a; }
 .voice-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -458,6 +458,7 @@ function hallScreen(hall: HallView): HTMLElement {
     h(
       'section',
       { class: 'hall-bar' },
+      h('button', { type: 'button', class: 'secondary leave-hall', disabled: state.busy, onClick: () => void leaveHall() }, '🚪 Sair do salão'),
       h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
       h('span', { class: 'muted small' }, `${hall.members.length}/${hall.maxMembers} no salão`),
       h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : 'Copiar link do salão'),
@@ -475,7 +476,6 @@ function hallScreen(hall: HallView): HTMLElement {
       'div',
       { class: 'hall-actions' },
       h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
-      h('button', { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveHall() }, 'Sair do salão'),
     ),
     state.pickTable !== null && tableModal(hall, state.pickTable),
     state.showLook && lookModal(),

@@ -209,3 +209,5 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - Microfone com cancelamento de eco, redução de ruído e ganho automático. Exige HTTPS (o Render já é).
 - Sair do salão, perder a conexão ou abrir em outra aba tira a pessoa da voz.
 - Rede: usa STUN gratuito do Google. Em algumas redes (4G corporativo, firewalls rígidos) a conexão direta falha; nesse caso configure um servidor TURN no Render com as variáveis `TURN_URLS` (lista separada por vírgula, ex. `turn:meu.servidor:3478`), `TURN_USERNAME` e `TURN_CREDENTIAL`.
+- **Lista de voz (estilo Discord)**: à esquerda, meio transparente, mostra quem está na voz (visível a todos no salão). A bolinha verde pisca quando a pessoa fala (o indicador de fala só funciona para quem está na voz, pois depende de ouvir o áudio). Botão de silenciar por pessoa fica na lista.
+- **Sair do salão**: botão "🚪 Sair do salão" no topo, à esquerda da barra do salão (o canto direito pode ficar coberto pelo player do BarTube).

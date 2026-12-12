@@ -48,9 +48,11 @@ export class VoiceChat {
   private lastSpeakKey = '';
 
   private root: HTMLElement = h('div', { class: 'voice-panel', hidden: true, 'aria-label': 'Chat de voz' });
+  /** Lista à esquerda (meio transparente): quem está na voz, visível a todos do salão. */
+  private list: HTMLElement = h('div', { class: 'voice-list', hidden: true, 'aria-label': 'Quem está na voz' });
 
   constructor() {
-    document.body.appendChild(this.root);
+    document.body.append(this.list, this.root);
   }
 
   /** Liga ao salão atual. */
@@ -70,9 +72,11 @@ export class VoiceChat {
     this.ids = [];
     this.error = '';
     this.root.hidden = true;
+    this.list.hidden = true;
     this.onSpeaking([]);
     this.lastSpeakKey = '';
     this.root.replaceChildren();
+    this.list.replaceChildren();
   }
 
   /** Apelidos podem mudar; o painel redesenha. */
@@ -327,7 +331,7 @@ export class VoiceChat {
 
   private updateDots(): void {
     const sp = new Set(this.speakingIds());
-    for (const el of this.root.querySelectorAll<HTMLElement>('[data-voice-id]')) {
+    for (const el of this.list.querySelectorAll<HTMLElement>('[data-voice-id]')) {
       el.classList.toggle('speaking', sp.has(el.dataset.voiceId ?? ''));
     }
   }
@@ -354,6 +358,7 @@ export class VoiceChat {
 
   private render(): void {
     if (!this.api) return;
+    this.renderList();
     const kids: Array<Node | null> = [];
     const count = this.ids.length;
     if (!this.joined) {
@@ -361,36 +366,12 @@ export class VoiceChat {
         h(
           'button',
           { class: 'btn voice-join', type: 'button', disabled: this.busy, onclick: () => void this.join() },
-          this.busy ? 'Ligando…' : count > 0 ? `🎤 Entrar na voz (${count})` : '🎤 Entrar na voz',
+          this.busy ? 'Ligando…' : '🎤 Entrar na voz',
         ),
       );
-      if (count > 0) {
-        kids.push(h('div', { class: 'voice-who' }, `Na voz: ${this.ids.map((id) => this.nameOf(id)).join(', ')}`));
-      }
     } else {
-      const sp = new Set(this.speakingIds());
-      const order = voiceOrder(this.ids, this.meId, sp, (id) => this.nameOf(id));
-      const rows = order.map((id) => {
-        const me = id === this.meId;
-        const p = this.peers.get(id);
-        const row = h('div', { class: 'voice-row' + (sp.has(id) ? ' speaking' : ''), 'data-voice-id': id });
-        row.append(h('span', { class: 'voice-dot' }), h('span', { class: 'voice-name' }, me ? `${this.nameOf(id)} (você)` : this.nameOf(id)));
-        if (!me) {
-          const st = p?.state === 'connected' ? '' : p?.state === 'failed' ? ' ⚠' : ' …';
-          if (st) row.append(h('span', { class: 'voice-st' }, st));
-          row.append(
-            h(
-              'button',
-              { class: 'voice-mini', type: 'button', title: p?.muted ? 'Voltar a ouvir' : 'Silenciar para mim', 'aria-label': p?.muted ? `Voltar a ouvir ${this.nameOf(id)}` : `Silenciar ${this.nameOf(id)}`, onclick: () => this.mutePeer(id) },
-              p?.muted ? '🔇' : '🔊',
-            ),
-          );
-        }
-        return row;
-      });
       kids.push(
-        h('div', { class: 'voice-title' }, `Voz (${count})`),
-        ...rows,
+        h('div', { class: 'voice-title' }, `Na voz (${count})`),
         h(
           'div',
           { class: 'voice-actions' },
@@ -406,5 +387,38 @@ export class VoiceChat {
     }
     if (this.error) kids.push(h('div', { class: 'voice-err', role: 'alert' }, this.error));
     this.root.replaceChildren(...kids.filter((k): k is Node => k !== null));
+  }
+
+  /** Lista estilo Discord: bolinha (pisca quando fala) + nome de quem está na voz. */
+  private renderList(): void {
+    if (this.ids.length === 0) {
+      this.list.hidden = true;
+      this.list.replaceChildren();
+      return;
+    }
+    this.list.hidden = false;
+    const sp = new Set(this.speakingIds());
+    const order = voiceOrder(this.ids, this.meId, sp, (id) => this.nameOf(id));
+    const rows = order.map((id) => {
+      const me = id === this.meId;
+      const p = this.peers.get(id);
+      const row = h('div', { class: 'voice-row' + (sp.has(id) ? ' speaking' : ''), 'data-voice-id': id });
+      row.append(h('span', { class: 'voice-dot' }), h('span', { class: 'voice-name' }, me ? `${this.nameOf(id)} (você)` : this.nameOf(id)));
+      if (this.joined && !me) {
+        const st = p?.state === 'connected' ? '' : p?.state === 'failed' ? ' ⚠' : ' …';
+        if (st) row.append(h('span', { class: 'voice-st' }, st));
+        row.append(
+          h(
+            'button',
+            { class: 'voice-mini', type: 'button', title: p?.muted ? 'Voltar a ouvir' : 'Silenciar para mim', 'aria-label': p?.muted ? `Voltar a ouvir ${this.nameOf(id)}` : `Silenciar ${this.nameOf(id)}`, onclick: () => this.mutePeer(id) },
+            p?.muted ? '🔇' : '🔊',
+          ),
+        );
+      } else if (this.joined && me && !this.micOn) {
+        row.append(h('span', { class: 'voice-st' }, ' 🔇'));
+      }
+      return row;
+    });
+    this.list.replaceChildren(...rows);
   }
 }
