@@ -7,6 +7,8 @@ import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import { ThemedBackdrop } from '../art/themedBackdrop.ts';
+import { themeArt } from '../art/themes.ts';
+import { currentTheme, onThemeChange } from '../theme.ts';
 import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from '../table/layout.ts';
 import type { Seat } from '../table/layout.ts';
 import type { TableSeatInfo } from '../table/TableScene.ts';
@@ -54,6 +56,11 @@ class PresScene extends Phaser.Scene {
     const pc = this.add.zone(COMPUTER.x + COMPUTER.w / 2, COMPUTER.y + COMPUTER.h / 2, COMPUTER.w, COMPUTER.h);
     pc.setInteractive({ useHandCursor: true });
     pc.on('pointerup', () => this.onComputer());
+    const off = onThemeChange(() => {
+      if (this.view) this.redraw();
+    });
+    this.events.once('shutdown', off);
+    this.events.once('destroy', off);
     this.ready = true;
     for (const job of this.queued.splice(0)) job();
   }
@@ -362,26 +369,20 @@ class PresScene extends Phaser.Scene {
   // ------------------------------------------------------------------ cartas
 
   private cardBack(w: number, h: number): Phaser.GameObjects.Container {
+    const skin = themeArt(currentTheme()).cards;
     const g = this.add.graphics();
-    g.fillStyle(0xf5d9a8, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
-    g.fillStyle(0x5a2d0c, 1);
-    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 5);
-    const mark = this.add.text(0, 0, '🍺', { fontFamily: FONT, fontSize: `${Math.round(w * 0.45)}px` }).setOrigin(0.5);
+    skin.back(g, w, h);
+    const mark = this.add.text(0, 0, skin.backMark, { fontFamily: FONT, fontSize: `${Math.round(w * 0.45)}px` }).setOrigin(0.5);
     return this.add.container(0, 0, [g, mark]);
   }
 
   /** Carta de baralho comum. Coringa jogado mostra o valor que ele assumiu. */
   private cardFace(card: PCard, assumed: string): Phaser.GameObjects.Container {
+    const skin = themeArt(currentTheme()).cards;
     const g = this.add.graphics();
-    g.fillStyle(0x3a2410, 0.35);
-    g.fillRoundedRect(-CARD_W / 2 + 2, -CARD_H / 2 + 3, CARD_W, CARD_H, 6);
-    g.fillStyle(0xfffaf0, 1);
-    g.fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 6);
-    g.lineStyle(2, 0x3a2410, 1);
-    g.strokeRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 6);
+    skin.presFace(g, CARD_W, CARD_H);
     const joker = card.rank === null;
-    const color = joker ? '#7a2fa0' : isRedCard(card) ? '#c4271c' : '#1d1a17';
+    const color = joker ? skin.presInk.joker : isRedCard(card) ? skin.presInk.red : skin.presInk.black;
     const parts: Phaser.GameObjects.GameObject[] = [g];
     if (joker) {
       parts.push(this.add.text(0, -6, '🃏', { fontFamily: FONT, fontSize: '24px' }).setOrigin(0.5));

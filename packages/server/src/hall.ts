@@ -45,6 +45,8 @@ export interface MemberRecord {
   fx: number;
   fy: number;
   movedAt: number;
+  /** Distância (px) que ainda pode andar: cresce com o tempo, gasta a cada passo aceito. Absorve pacotes que chegam colados após atraso de rede. */
+  moveCredit: number;
   lastEmoteAt: number;
   /** Está no chat de voz do salão. */
   inVoice: boolean;
@@ -273,11 +275,12 @@ export class HallManager {
     const { hall, member } = entry;
     if (typeof x !== 'number' || typeof y !== 'number') return { ok: false, hall, member };
     const t = this.now();
-    const dt = member.movedAt === 0 ? 100 : Math.min(600, Math.max(0, t - member.movedAt));
+    const dt = member.movedAt === 0 ? 100 : Math.min(1500, Math.max(0, t - member.movedAt));
     member.movedAt = t;
+    member.moveCredit = Math.min(HALL_SPEED * 1.5 * 1.6, member.moveCredit + (HALL_SPEED * dt) / 1000 * 1.6);
     if (member.table !== null) return { ok: false, hall, member };
     const dist = Math.hypot(x - member.x, y - member.y);
-    const allowed = (HALL_SPEED * dt) / 1000 * 1.6 + 8;
+    const allowed = member.moveCredit + 8;
     if (!hallWalkable(x, y) || dist > allowed) return { ok: false, hall, member };
     if (dist > 0.5) {
       member.fx = (x - member.x) / dist;
@@ -285,6 +288,7 @@ export class HallManager {
     }
     member.x = x;
     member.y = y;
+    member.moveCredit = Math.max(0, member.moveCredit - dist);
     hall.lastActivity = t;
     return { ok: true, hall, member };
   }
@@ -459,6 +463,7 @@ export class HallManager {
       fx: 0,
       fy: 1,
       movedAt: 0,
+      moveCredit: 0,
       lastEmoteAt: 0,
       inVoice: false,
     };

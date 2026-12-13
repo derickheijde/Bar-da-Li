@@ -102,3 +102,7 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 1. Salão: clique numa mesa, depois em "Voltar ao salão" e fora do popup — nenhuma mesa deve abrir por baixo; a sala deve ser criada ao escolher um jogo.
 2. Arraste o chip BarTube, o player e o painel de voz para cantos diferentes; recarregue: ficam onde foram deixados.
 3. Em Visual: Neon, entre num UNO/Presidente: mesa, cadeiras e cenário neon. Troque o visual no meio da partida.
+
+## Andar e cartas neon (manual)
+1. Ande pelo salão (teclado e toque) por um minuto, com outra pessoa mexendo: o boneco não deve voltar sozinho para trás.
+2. Em Visual: Neon, abra UNO e Presidente: cartas da mesa (monte, descarte, verso) e da mão em estilo neon; troque o visual no meio da partida.

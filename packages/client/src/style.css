@@ -792,3 +792,25 @@ html[data-theme='neon'] .opt-label { color: #a5b4fc; }
 .drag-handle:active { cursor: grabbing; }
 .bt-chip.drag-handle, .bt-phead.drag-handle { user-select: none; }
 .voice-panel button, .voice-panel input, .voice-panel label { cursor: pointer; }
+
+/* ---- Visual neon: cartas em HTML (mão, listas, histórico). Para um visual novo, vista também as cartas. */
+html[data-theme='neon'] .card-face {
+  background: #0a0f2c; border: 2px solid currentColor; box-shadow: 0 0 10px currentColor, inset 0 0 10px rgba(255, 255, 255, 0.06);
+  text-shadow: 0 0 8px currentColor;
+}
+html[data-theme='neon'] .card-face.c-red { color: #ff3b6b; background: #0a0f2c; }
+html[data-theme='neon'] .card-face.c-blue { color: #38bdf8; background: #0a0f2c; }
+html[data-theme='neon'] .card-face.c-green { color: #34f5a0; background: #0a0f2c; }
+html[data-theme='neon'] .card-face.c-yellow { color: #ffd23f; background: #0a0f2c; }
+html[data-theme='neon'] .card-face.c-wild {
+  color: #fff; background: linear-gradient(135deg, rgba(255, 59, 107, .35) 25%, rgba(56, 189, 248, .35) 25% 50%, rgba(52, 245, 160, .35) 50% 75%, rgba(255, 210, 63, .35) 75%), #0a0f2c;
+  border-color: #a78bfa; box-shadow: 0 0 10px #8b5cf6;
+}
+html[data-theme='neon'] .card-face.back { background: #0a0f2c; color: #22d3ee; border: 2px solid #8b5cf6; box-shadow: 0 0 10px #8b5cf6; }
+html[data-theme='neon'] .card-btn.playable .card-face { box-shadow: 0 0 0 2px #22d3ee, 0 0 16px #22d3ee; }
+html[data-theme='neon'] .card-btn.selected .card-face { box-shadow: 0 0 0 3px #fff, 0 0 16px #a78bfa; }
+html[data-theme='neon'] .card-btn.drawn .card-face { outline-color: #22d3ee; }
+html[data-theme='neon'] .pcard { background: #0a0f2c; border: 2px solid #22d3ee; box-shadow: 0 0 10px rgba(34, 211, 238, .6); }
+html[data-theme='neon'] .pcard.red { color: #ff5c8a; text-shadow: 0 0 8px #ff5c8a; }
+html[data-theme='neon'] .pcard.black { color: #e0e7ff; text-shadow: 0 0 8px #a5b4fc; }
+html[data-theme='neon'] .pcard.joker { color: #c4b5fd; text-shadow: 0 0 8px #a78bfa; }

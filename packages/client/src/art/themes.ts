@@ -3,12 +3,14 @@ import type { Painter } from './painter.ts';
 import { drawSalon } from './salon.ts';
 import { drawNeonLights, drawSalonNeon } from './salonNeon.ts';
 import { drawTableBackdrop } from './tableArt.ts';
+import { CLASSIC_CARDS, NEON_CARDS } from './cardsArt.ts';
+import type { CardArt } from './cardsArt.ts';
 import { drawTableBackdropNeon, drawTableLightsNeon } from './tableArtNeon.ts';
 
 /**
  * Tudo o que muda de um visual para o outro, em um lugar só. Para criar um novo visual:
  * 1) acrescente o nome em `Theme` (theme.ts); 2) preencha uma entrada aqui (o TypeScript reclama se faltar);
- * 3) escreva o desenho do salão e da mesa de jogo; 4) a "roupa" da interface vai em style.css (html[data-theme='…']).
+ * 3) escreva o desenho do salão e da mesa de jogo E das cartas (`cards`, em cardsArt.ts, mais o CSS das cartas em HTML); 4) a "roupa" da interface vai em style.css (html[data-theme='…']).
  * O salão, o UNO e o Presidente passam a usá-lo sozinhos.
  */
 export interface ThemeArt {
@@ -22,6 +24,8 @@ export interface ThemeArt {
   tableBackdrop(p: Painter, playerCount: number): void;
   /** Luzes animadas da mesa de jogo (opcional). */
   tableLights?(p: Painter, t: number, playerCount: number): void;
+  /** Cartas das mesas gráficas (as cartas em HTML da mão são vestidas no style.css). */
+  cards: CardArt;
   /** Plaquinha com o nome da mesa, no salão. */
   plate: { fill: number; fillAlpha: number; stroke: number | null; text: string };
   /** Realce ao passar o dedo/mouse numa mesa do salão. */
@@ -33,6 +37,7 @@ export const THEME_ART: Record<Theme, ThemeArt> = {
     label: 'Clássico',
     salon: drawSalon,
     tableBackdrop: drawTableBackdrop,
+    cards: CLASSIC_CARDS,
     plate: { fill: 0x2a1608, fillAlpha: 0.9, stroke: null, text: '#ffd37a' },
     hover: { fill: 0xffffff, fillAlpha: 0.16, stroke: 0xffd37a },
   },
@@ -42,6 +47,7 @@ export const THEME_ART: Record<Theme, ThemeArt> = {
     salonLights: drawNeonLights,
     tableBackdrop: drawTableBackdropNeon,
     tableLights: drawTableLightsNeon,
+    cards: NEON_CARDS,
     plate: { fill: 0x0b1030, fillAlpha: 0.92, stroke: 0x8b5cf6, text: '#a5f3fc' },
     hover: { fill: 0x8b5cf6, fillAlpha: 0.2, stroke: 0x22d3ee },
   },

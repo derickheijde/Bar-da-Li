@@ -8,10 +8,12 @@ import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import type { Reaction } from './reactions.ts';
 import { ThemedBackdrop } from '../art/themedBackdrop.ts';
+import { themeArt } from '../art/themes.ts';
+import { currentTheme, onThemeChange } from '../theme.ts';
 import type { TableCue } from './cues.ts';
 import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
 import type { Seat } from './layout.ts';
-import { CARD_COLORS, cardSymbol, describeCue } from './symbols.ts';
+import { cardSymbol, describeCue } from './symbols.ts';
 
 export interface TableSeatInfo {
   id: string;
@@ -67,6 +69,12 @@ class TableScene extends Phaser.Scene {
     this.chars = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
+    // trocou o visual no meio da partida: as cartas desenhadas são refeitas
+    const off = onThemeChange(() => {
+      if (this.view) this.redraw();
+    });
+    this.events.once('shutdown', off);
+    this.events.once('destroy', off);
     this.ready = true;
     for (const job of this.queued.splice(0)) job();
   }
@@ -324,7 +332,7 @@ class TableScene extends Phaser.Scene {
     // Descarte: carta do topo com um anel na cor ativa; tocar abre o histórico.
     const top = this.holdTop ?? view.topCard;
     const ring = this.add.graphics();
-    ring.lineStyle(5, CARD_COLORS[view.activeColor], 1);
+    ring.lineStyle(5, themeArt(currentTheme()).cards.ringColors[view.activeColor], 1);
     ring.strokeRoundedRect(DISCARD_PILE.x - CARD_W / 2 - 5, DISCARD_PILE.y - CARD_H / 2 - 5, CARD_W + 10, CARD_H + 10, 10);
     this.dyn.add(ring);
     const face = this.cardFace(top, CARD_W, CARD_H);
@@ -366,7 +374,7 @@ class TableScene extends Phaser.Scene {
     const bg = this.add.graphics();
     bg.fillStyle(0x2a1608, 0.78);
     bg.fillRoundedRect(10, 10, 168, 34, 10);
-    bg.fillStyle(CARD_COLORS[view.activeColor], 1);
+    bg.fillStyle(themeArt(currentTheme()).cards.ringColors[view.activeColor], 1);
     bg.fillCircle(30, 27, 9);
     bg.lineStyle(2, 0xffffff, 1);
     bg.strokeCircle(30, 27, 9);
@@ -397,40 +405,24 @@ class TableScene extends Phaser.Scene {
   // ------------------------------------------------------------------ cartas
 
   private cardBack(w: number, h: number): Phaser.GameObjects.Container {
+    const skin = themeArt(currentTheme()).cards;
     const g = this.add.graphics();
-    g.fillStyle(0xf5d9a8, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
-    g.fillStyle(0x5a2d0c, 1);
-    g.fillRoundedRect(-w / 2 + 3, -h / 2 + 3, w - 6, h - 6, 5);
-    const mark = this.add.text(0, 0, '🍺', { fontFamily: FONT, fontSize: `${Math.round(w * 0.45)}px` }).setOrigin(0.5);
+    skin.back(g, w, h);
+    const mark = this.add.text(0, 0, skin.backMark, { fontFamily: FONT, fontSize: `${Math.round(w * 0.45)}px` }).setOrigin(0.5);
     return this.add.container(0, 0, [g, mark]);
   }
 
   private cardFace(card: Card, w: number, h: number): Phaser.GameObjects.Container {
     const g = this.add.graphics();
-    g.fillStyle(0xffffff, 1);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
-    const iw = w - 6;
-    const ih = h - 6;
-    if (card.color) {
-      g.fillStyle(CARD_COLORS[card.color], 1);
-      g.fillRoundedRect(-iw / 2, -ih / 2, iw, ih, 5);
-    } else {
-      const quad: number[] = [0xd6281f, 0x1b5fb5, 0x2f8f4e, 0xf4b22a];
-      quad.forEach((c, i) => {
-        g.fillStyle(c, 1);
-        g.fillRect((i % 2 === 0 ? -iw / 2 : 0), (i < 2 ? -ih / 2 : 0), iw / 2, ih / 2);
-      });
-    }
-    const dark = card.color === 'yellow';
+    const look = themeArt(currentTheme()).cards.unoFace(g, card, w, h);
     const text = this.add
       .text(0, 0, cardSymbol(card), {
         fontFamily: FONT,
         fontSize: `${Math.round(w * 0.5)}px`,
-        color: dark ? '#2a1a0a' : '#ffffff',
+        color: look.color,
         fontStyle: 'bold',
-        stroke: dark ? '#ffffff' : '#000000',
-        strokeThickness: 2,
+        stroke: look.stroke,
+        strokeThickness: look.strokeWidth,
       })
       .setOrigin(0.5);
     return this.add.container(0, 0, [g, text]);

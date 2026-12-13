@@ -55,6 +55,11 @@ export class HubController {
     this.handle?.setSpeaking(ids);
   }
 
+  /** O servidor recusou um passo: o meu boneco volta para a posição certa. */
+  correctMe(x: number, y: number): void {
+    this.handle?.correctMe(x, y);
+  }
+
   /** Janela aberta por cima do salão: o desenho não reage a cliques/teclas até fechar. */
   setBlocked(blocked: boolean): void {
     this.blocked = blocked;

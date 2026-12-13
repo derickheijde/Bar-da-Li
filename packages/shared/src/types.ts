@@ -194,6 +194,8 @@ export interface ServerToClientEvents {
   'room:update': (room: RoomView) => void;
   /** Posição de todo mundo no salão (várias vezes por segundo enquanto alguém anda). */
   'hall:moves': (positions: HallPos[]) => void;
+  /** O servidor recusou um passo: o seu boneco volta para esta posição. */
+  'hall:correct': (pos: { x: number; y: number }) => void;
   /** Estado do salão (quem está, onde está sentado, estado das mesas). */
   'hall:update': (hall: HallView) => void;
   /** Visão privada da partida: cada jogador recebe a sua. */

@@ -1392,6 +1392,7 @@ socket.on('hall:update', (view) => {
 });
 
 socket.on('hall:moves', (list) => hub.setPositions(list));
+socket.on('hall:correct', (pos) => hub.correctMe(pos.x, pos.y));
 
 socket.on('hall:emote', (e) => hub.emote(e));
 

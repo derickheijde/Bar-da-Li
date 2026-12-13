@@ -33,3 +33,24 @@ describe('visuais (registro de temas)', () => {
     assert.ok(COMPUTER.x >= 0 && COMPUTER.y >= 0);
   });
 });
+
+const ALL_THEMES = THEMES;
+const ART = THEME_ART;
+
+it('todo visual tem cartas próprias (UNO e baralho)', () => {
+  const calls: string[] = [];
+  const g = new Proxy({}, { get: (_t, k) => (...a: unknown[]) => { calls.push(String(k)); return a; } }) as never;
+  for (const t of ALL_THEMES) {
+    const c = ART[t].cards;
+    assert.ok(c.backMark.length > 0);
+    c.back(g, 40, 56);
+    for (const card of [{ kind: 'number', value: 3, color: 'red', id: 'a' }, { kind: 'wild', color: null, id: 'b' }] as never[]) {
+      const look = c.unoFace(g, card, 40, 56);
+      assert.match(look.color, /^#[0-9a-f]{6}$/i);
+    }
+    c.presFace(g, 40, 56);
+    assert.ok(c.presInk.red && c.presInk.black && c.presInk.joker);
+  }
+  assert.ok(calls.length > 0);
+  assert.notEqual(ART.classic.cards.presInk.black, ART.neon.cards.presInk.black, 'neon tem cartas diferentes');
+});

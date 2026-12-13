@@ -34,6 +34,7 @@ export interface HubHandle {
   setSpeaking(ids: string[]): void;
   /** Com uma janela aberta por cima (mesa, personagem…), o salão não reage a cliques nem teclas. */
   setBlocked(blocked: boolean): void;
+  correctMe(x: number, y: number): void;
 }
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -170,13 +171,16 @@ class HubScene extends Phaser.Scene {
 
   setPositions(list: HallPos[]): void {
     this.server = new Map(list.map((p) => [p.id, p]));
-    const mine = this.meId ? this.server.get(this.meId) : undefined;
-    if (mine && this.me && Math.hypot(mine.x - this.me.x, mine.y - this.me.y) > 70) {
-      // o servidor discordou do passo: volta para onde ele diz
-      this.me.x = mine.x;
-      this.me.y = mine.y;
-      this.me.path = [];
-    }
+    // A posição que chega aqui é de alguns instantes atrás (rede): usá-la para o meu boneco o faria
+    // "teleportar" para trás. Só o aviso explícito do servidor (correctMe) move o meu boneco.
+  }
+
+  /** O servidor recusou um passo: volta para onde ele diz. */
+  correctMe(x: number, y: number): void {
+    if (!this.me || !this.ready) return;
+    this.me.x = x;
+    this.me.y = y;
+    this.me.path = [];
   }
 
   private startMove(id: string, kind: PoseKind, aim?: { a: number; b: number }): void {
@@ -440,5 +444,5 @@ export function createHub(host: HTMLElement, callbacks: HubCallbacks): HubHandle
     input: { windowEvents: false },
     scene,
   });
-  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e), setSpeaking: (ids) => scene.setSpeaking(ids), setBlocked: (b) => scene.setBlocked(b) };
+  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e), setSpeaking: (ids) => scene.setSpeaking(ids), setBlocked: (b) => scene.setBlocked(b), correctMe: (x, y) => scene.correctMe(x, y) };
 }

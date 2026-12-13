@@ -522,7 +522,10 @@ io.on('connection', (socket: GameSocket) => {
       const res = token ? halls.move(token, payload?.x, payload?.y) : null;
       if (!res) return;
       if (res.ok) movedHalls.add(res.hall.code);
-      else socket.emit('hall:moves', halls.positions(res.hall)); // corrige quem passou do limite
+      else {
+        // corrige só quem passou do limite (a posição de rotina nunca puxa o boneco de volta)
+        socket.emit('hall:correct', { x: Math.round(res.member.x), y: Math.round(res.member.y) });
+      }
     } catch (err) {
       console.error('[erro no hall:move]', err);
     }

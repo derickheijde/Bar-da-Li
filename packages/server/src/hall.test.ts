@@ -139,6 +139,13 @@ describe('salão', () => {
     advance(100);
     assert.equal(halls.move(a.member.token, Number.NaN, 3)?.ok, false);
     assert.equal(halls.move('token-falso', 1, 1), null);
+    // rede com atraso: passos que chegam juntos depois de uma pausa não são recusados
+    const bx = a.member.x;
+    const by = a.member.y;
+    advance(700);
+    assert.equal(halls.move(a.member.token, bx + 60, by)?.ok, true, 'depois da pausa, o passo maior cabe');
+    advance(5);
+    assert.equal(halls.move(a.member.token, bx + 80, by)?.ok, true, 'pacote colado no anterior também');
     halls.sit(a.member.token, 0, 'uno');
     advance(100);
     assert.equal(halls.move(a.member.token, a.member.x + 5, a.member.y)?.ok, false, 'sentado não anda');
