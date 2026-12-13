@@ -158,6 +158,7 @@ class HubScene extends Phaser.Scene {
     this.events.once('destroy', () => this.cleanup.forEach((f) => f()));
 
     this.ready = true;
+    this.setBlocked(this.blocked);
     this.apply();
   }
 
@@ -314,6 +315,8 @@ class HubScene extends Phaser.Scene {
 
   setBlocked(blocked: boolean): void {
     this.blocked = blocked;
+    // Antes do create() a cena ainda não tem `input`: o valor fica guardado e é aplicado ao ficar pronta.
+    if (!this.ready) return;
     this.input.enabled = !blocked;
     if (blocked) {
       this.keys.clear();
