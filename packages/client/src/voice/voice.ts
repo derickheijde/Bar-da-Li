@@ -1,5 +1,6 @@
 import type { Ack, VoiceIceServer, VoiceSignal } from '@boteco/shared';
 import { h } from '../dom.ts';
+import { makeDraggable } from '../ui-drag.ts';
 import { levelOf, micErrorText, peersToClose, speakingNext, voiceOrder } from './logic.ts';
 
 export interface VoiceApi {
@@ -74,6 +75,7 @@ export class VoiceChat {
 
   constructor() {
     document.body.append(this.list, this.root);
+    makeDraggable(this.root, { key: 'voice-panel', ignore: 'button, input, label, a' });
   }
 
   /** Liga ao salão atual. */

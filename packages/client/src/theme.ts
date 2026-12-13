@@ -1,11 +1,12 @@
 /** Visual do bar: "classic" (boteco) ou "neon" (lounge). A escolha fica salva neste navegador. */
-export type Theme = 'classic' | 'neon';
+export const THEMES = ['classic', 'neon'] as const;
+export type Theme = (typeof THEMES)[number];
 
 const KEY = 'boteco:theme';
 const listeners = new Set<(t: Theme) => void>();
 
 export function isTheme(v: unknown): v is Theme {
-  return v === 'classic' || v === 'neon';
+  return typeof v === 'string' && (THEMES as readonly string[]).includes(v);
 }
 
 function load(): Theme {

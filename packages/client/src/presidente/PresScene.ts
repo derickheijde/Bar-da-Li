@@ -6,7 +6,7 @@ import { drawCharacter, poseCtxFor, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
-import { drawTableBackdrop } from '../art/tableArt.ts';
+import { ThemedBackdrop } from '../art/themedBackdrop.ts';
 import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from '../table/layout.ts';
 import type { Seat } from '../table/layout.ts';
 import type { TableSeatInfo } from '../table/TableScene.ts';
@@ -25,7 +25,7 @@ const CARD_H = 56;
 class PresScene extends Phaser.Scene {
   private view: PresView | null = null;
   private seatInfo: TableSeatInfo[] = [];
-  private bg!: Phaser.GameObjects.Container;
+  private backdrop!: ThemedBackdrop;
   private dyn!: Phaser.GameObjects.Container;
   private fx!: Phaser.GameObjects.Container;
   private chars!: Phaser.GameObjects.Container;
@@ -36,7 +36,6 @@ class PresScene extends Phaser.Scene {
   private clock = 0;
   private lastSeats: Seat[] = [];
   private topPlay: Phaser.GameObjects.Container | null = null;
-  private backdropMode: string | null = null;
   private ready = false;
   private queued: Array<() => void> = [];
 
@@ -48,7 +47,7 @@ class PresScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.bg = this.add.container(0, 0);
+    this.backdrop = new ThemedBackdrop(this); // fundo no visual escolhido (clássico, neon…)
     this.chars = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
@@ -118,6 +117,7 @@ class PresScene extends Phaser.Scene {
   /** Redesenha todos os personagens (chamado pelo Phaser a cada quadro). */
   update(time: number): void {
     this.clock = time;
+    this.backdrop?.tick(time);
     const view = this.view;
     if (!view || !this.ready) return;
     const layout = layoutFor(view.players.length);
@@ -221,11 +221,7 @@ class PresScene extends Phaser.Scene {
   // ------------------------------------------------------------------ desenho
 
   private ensureBackdrop(playerCount: number): void {
-    const mode = layoutFor(playerCount).mode;
-    if (this.backdropMode === mode) return;
-    this.backdropMode = mode;
-    this.bg.removeAll(true);
-    drawTableBackdrop(new PhaserPainter(this, this.bg), playerCount);
+    this.backdrop.ensure(playerCount);
   }
 
   private redraw(): void {
@@ -441,6 +437,7 @@ export function createPresTable(host: HTMLElement, onComputer: () => void = () =
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
     audio: { noAudio: true },
     banner: false,
+    input: { windowEvents: false }, // só reage a cliques no próprio desenho (não a popups por cima)
     scene,
   });
   return {

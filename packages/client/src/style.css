@@ -614,7 +614,7 @@ button.link {
 .bt-item .bt-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bt-n { color: #7fb4ff; width: 1.5em; text-align: right; }
 .bt-empty { margin: 0; color: #8aa0c8; font-size: 13px; }
-.bt-chip { position: fixed; left: 10px; bottom: 10px; z-index: 900; background: #1d3f8f; color: #fff; border: 3px solid #2a1608; padding: 8px 12px; font: 700 14px 'Courier New', monospace; cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); border-radius: 0; }
+.bt-chip { position: fixed; right: 10px; bottom: 64px; z-index: 900; background: #1d3f8f; color: #fff; border: 3px solid #2a1608; padding: 8px 12px; font: 700 14px 'Courier New', monospace; cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); border-radius: 0; }
 /* player flutuante: canto superior direito, discreto */
 .bt-pwin { position: fixed; top: 8px; right: 8px; width: 288px; z-index: 880; background: #14233f; border: 3px solid #2a1608; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); }
 .bt-pwin.small { width: 176px; }
@@ -786,3 +786,9 @@ html[data-theme='neon'] .voice-panel .btn { background: linear-gradient(180deg, 
 html[data-theme='neon'] .voice-panel .btn.ghost { background: rgba(255, 255, 255, .12); box-shadow: none; }
 html[data-theme='neon'] .voice-panel .btn.off { background: #be123c; }
 html[data-theme='neon'] .opt-label { color: #a5b4fc; }
+
+/* elementos flutuantes que se arrastam (BarTube, player, painel de voz) */
+.drag-handle { cursor: grab; touch-action: none; }
+.drag-handle:active { cursor: grabbing; }
+.bt-chip.drag-handle, .bt-phead.drag-handle { user-select: none; }
+.voice-panel button, .voice-panel input, .voice-panel label { cursor: pointer; }

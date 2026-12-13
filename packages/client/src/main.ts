@@ -448,6 +448,7 @@ function brand(title: string = GAME_NAME, tagline = 'Cartas, cerveja gelada e a 
 function hallScreen(hall: HallView): HTMLElement {
   const meId = state.hallSession?.memberId ?? null;
   hub.setHall(hall, meId);
+  hub.setBlocked(state.pickTable !== null || state.showLook);
   const wrap = h('div', { class: 'hub-wrap' });
   hub.mount(wrap);
   hub.start();

@@ -232,3 +232,8 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - **Roupas** agora se distinguem: *Manga longa* (punho fino escuro, gola redonda e costura), *Jaqueta* (camiseta clara na abertura, zíper, lapelas, bolsos, faixas nos ombros e punhos listrados), *Moletom* (capuz caído, bolsão canguru, cordões e punhos canelados grossos).
 - **Cabelos novos:** *Calvo* (faixa de cabelo nas laterais e atrás, topo liso) e *Careca* (cabeça lisa e brilhante). Total de 8 estilos; a cor do cabelo não afeta o Careca.
 - **Clique perdido corrigido:** quando a tela era redesenhada (atualização do salão chegando) entre apertar e soltar o botão, o clique sumia. Agora o redesenho espera a soltura do mouse/dedo (com limite de 1,5 s por segurança).
+
+## Correções de interface (popup, painéis flutuantes, visual nos jogos)
+- **Popup da mesa / "Meu personagem":** enquanto aberto, o salão (Phaser) fica bloqueado (`HubHandle.setBlocked`) e o Phaser não escuta eventos da janela (`input.windowEvents:false`), então nenhum clique atravessa para as mesas. Clicar fora do popup só o fecha (igual a "Voltar ao salão"); só depois os cliques voltam ao salão.
+- **Flutuantes:** chip do BarTube, player do BarTube e painel de voz usam `ui-drag.ts` (`makeDraggable`): segurar e arrastar (mouse ou toque), posição salva no navegador, sempre com ≥44 px à vista. O chip nasce no canto inferior direito, acima do rodapé, longe do painel de voz.
+- **Visual nos jogos:** UNO e Presidente usam `ThemedBackdrop` + registro `art/themes.ts`. Para criar um estilo novo: adicionar o nome em `THEMES` (`theme.ts`), a pele CSS `html[data-theme='x']` e uma entrada em `THEME_ART` (salão, fundo da mesa, luzes). A troca vale ao vivo, inclusive no meio da partida.

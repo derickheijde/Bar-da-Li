@@ -7,7 +7,7 @@ import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import type { Reaction } from './reactions.ts';
-import { drawTableBackdrop } from '../art/tableArt.ts';
+import { ThemedBackdrop } from '../art/themedBackdrop.ts';
 import type { TableCue } from './cues.ts';
 import { COMPUTER, TABLE_H, TABLE_W, layoutFor, miniCardCount, seatOf, seatPositions } from './layout.ts';
 import type { Seat } from './layout.ts';
@@ -44,7 +44,7 @@ class TableScene extends Phaser.Scene {
   private callbacks: TableCallbacks;
   private view: GameView | null = null;
   private seatInfo: TableSeatInfo[] = [];
-  private bg!: Phaser.GameObjects.Container;
+  private backdrop!: ThemedBackdrop;
   private dyn!: Phaser.GameObjects.Container;
   private chars!: Phaser.GameObjects.Container;
   private figures = new Map<string, Phaser.GameObjects.Graphics>();
@@ -52,7 +52,6 @@ class TableScene extends Phaser.Scene {
   private clock = 0;
   private lastSeats: Seat[] = [];
   private fx!: Phaser.GameObjects.Container;
-  private backdropMode: string | null = null;
   /** Enquanto uma carta voa até o descarte, o topo antigo continua visível. */
   private holdTop: Card | null = null;
   private ready = false;
@@ -64,7 +63,7 @@ class TableScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.bg = this.add.container(0, 0);
+    this.backdrop = new ThemedBackdrop(this); // fundo no visual escolhido (clássico, neon…)
     this.chars = this.add.container(0, 0);
     this.dyn = this.add.container(0, 0);
     this.fx = this.add.container(0, 0);
@@ -141,6 +140,7 @@ class TableScene extends Phaser.Scene {
   /** Redesenha os personagens a cada quadro (respiração e animações). */
   update(time: number): void {
     this.clock = time;
+    this.backdrop?.tick(time);
     const view = this.view;
     if (!view || !this.ready) return;
     const layout = layoutFor(view.players.length);
@@ -247,11 +247,7 @@ class TableScene extends Phaser.Scene {
 
   /** Piso, mesa(s) e cadeiras: só são redesenhados quando muda o modo (1 mesa ↔ 2 mesas). */
   private ensureBackdrop(playerCount: number): void {
-    const mode = layoutFor(playerCount).mode;
-    if (this.backdropMode === mode) return;
-    this.backdropMode = mode;
-    this.bg.removeAll(true);
-    drawTableBackdrop(new PhaserPainter(this, this.bg), playerCount);
+    this.backdrop.ensure(playerCount);
   }
 
   private redraw(): void {
@@ -545,6 +541,7 @@ export function createTable(host: HTMLElement, callbacks: TableCallbacks): Table
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
     audio: { noAudio: true },
     banner: false,
+    input: { windowEvents: false }, // só reage a cliques no próprio desenho (não a popups por cima)
     scene,
   });
   return {

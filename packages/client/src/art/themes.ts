@@ -1,0 +1,52 @@
+import type { Theme } from '../theme.ts';
+import type { Painter } from './painter.ts';
+import { drawSalon } from './salon.ts';
+import { drawNeonLights, drawSalonNeon } from './salonNeon.ts';
+import { drawTableBackdrop } from './tableArt.ts';
+import { drawTableBackdropNeon, drawTableLightsNeon } from './tableArtNeon.ts';
+
+/**
+ * Tudo o que muda de um visual para o outro, em um lugar só. Para criar um novo visual:
+ * 1) acrescente o nome em `Theme` (theme.ts); 2) preencha uma entrada aqui (o TypeScript reclama se faltar);
+ * 3) escreva o desenho do salão e da mesa de jogo; 4) a "roupa" da interface vai em style.css (html[data-theme='…']).
+ * O salão, o UNO e o Presidente passam a usá-lo sozinhos.
+ */
+export interface ThemeArt {
+  /** Rótulo para o jogador. */
+  label: string;
+  /** Salão do bar (800×640): mesmas posições em todos os visuais. */
+  salon(p: Painter): void;
+  /** Luzes animadas do salão (opcional). */
+  salonLights?(p: Painter, t: number): void;
+  /** Mesa de jogo (800×520) para 2–6 jogadores: mesmas posições em todos os visuais. */
+  tableBackdrop(p: Painter, playerCount: number): void;
+  /** Luzes animadas da mesa de jogo (opcional). */
+  tableLights?(p: Painter, t: number, playerCount: number): void;
+  /** Plaquinha com o nome da mesa, no salão. */
+  plate: { fill: number; fillAlpha: number; stroke: number | null; text: string };
+  /** Realce ao passar o dedo/mouse numa mesa do salão. */
+  hover: { fill: number; fillAlpha: number; stroke: number };
+}
+
+export const THEME_ART: Record<Theme, ThemeArt> = {
+  classic: {
+    label: 'Clássico',
+    salon: drawSalon,
+    tableBackdrop: drawTableBackdrop,
+    plate: { fill: 0x2a1608, fillAlpha: 0.9, stroke: null, text: '#ffd37a' },
+    hover: { fill: 0xffffff, fillAlpha: 0.16, stroke: 0xffd37a },
+  },
+  neon: {
+    label: 'Neon',
+    salon: drawSalonNeon,
+    salonLights: drawNeonLights,
+    tableBackdrop: drawTableBackdropNeon,
+    tableLights: drawTableLightsNeon,
+    plate: { fill: 0x0b1030, fillAlpha: 0.92, stroke: 0x8b5cf6, text: '#a5f3fc' },
+    hover: { fill: 0x8b5cf6, fillAlpha: 0.2, stroke: 0x22d3ee },
+  },
+};
+
+export function themeArt(t: Theme): ThemeArt {
+  return THEME_ART[t];
+}

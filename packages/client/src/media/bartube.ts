@@ -1,6 +1,7 @@
 import { mediaLabel } from '@boteco/shared';
 import type { Ack, MediaItem, MediaState } from '@boteco/shared';
 import { h } from '../dom.ts';
+import { makeDraggable } from '../ui-drag.ts';
 import { planFor, thumbUrl } from './logic.ts';
 import { YT_BUFFERING, YT_ENDED, YT_PLAYING, loadYouTube } from './youtube.ts';
 import type { YTPlayer } from './youtube.ts';
@@ -85,7 +86,8 @@ export class BarTube {
     const fsBtn = h('button', { type: 'button', class: 'bt-pbtn', title: 'Tela cheia', onClick: () => this.fullscreen() }, '⛶');
     const head = h('header', { class: 'bt-phead' }, this.pTitle, this.muteBtn, this.sizeBtn, fsBtn);
     this.pwin = h('aside', { class: 'bt-pwin', hidden: true, 'aria-label': 'Vídeo do BarTube' }, head, this.video, this.unblock);
-    this.enableDrag(head);
+    makeDraggable(this.pwin, { key: 'bartube-player', handle: head, ignore: 'button' });
+    makeDraggable(this.chip, { key: 'bartube-chip' });
 
     document.body.append(this.win, this.chip, this.pwin);
   }
@@ -316,32 +318,6 @@ export class BarTube {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     else if (el.requestFullscreen) void el.requestFullscreen().catch(() => {});
     else el.webkitRequestFullscreen?.();
-  }
-
-  /** Arrastar o player pelo cabeçalho (mouse e toque), sem sair da tela. */
-  private enableDrag(handle: HTMLElement): void {
-    handle.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button')) return;
-      const r = this.pwin.getBoundingClientRect();
-      const dx = e.clientX - r.left;
-      const dy = e.clientY - r.top;
-      handle.setPointerCapture(e.pointerId);
-      const move = (ev: PointerEvent): void => {
-        const x = Math.min(Math.max(0, ev.clientX - dx), window.innerWidth - 60);
-        const y = Math.min(Math.max(0, ev.clientY - dy), window.innerHeight - 30);
-        this.pwin.style.left = `${x}px`;
-        this.pwin.style.top = `${y}px`;
-        this.pwin.style.right = 'auto';
-      };
-      const up = (): void => {
-        handle.removeEventListener('pointermove', move);
-        handle.removeEventListener('pointerup', up);
-        handle.removeEventListener('pointercancel', up);
-      };
-      handle.addEventListener('pointermove', move);
-      handle.addEventListener('pointerup', up);
-      handle.addEventListener('pointercancel', up);
-    });
   }
 }
 

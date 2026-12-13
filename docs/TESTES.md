@@ -97,3 +97,8 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 1. No salão, clique em "🎨 Visual: Clássico" (ou no mesmo botão do rodapé): o bar e a interface trocam para o neon na hora; clique de novo para voltar.
 2. Recarregue a página: o visual escolhido continua.
 3. No neon, confira: mesas, cadeiras e computador nos mesmos lugares; luzes pulsando; andar, sentar e clicar nas mesas funcionam igual.
+
+## Popup, flutuantes e visual nos jogos (manual)
+1. Salão: clique numa mesa, depois em "Voltar ao salão" e fora do popup — nenhuma mesa deve abrir por baixo; a sala deve ser criada ao escolher um jogo.
+2. Arraste o chip BarTube, o player e o painel de voz para cantos diferentes; recarregue: ficam onde foram deixados.
+3. Em Visual: Neon, entre num UNO/Presidente: mesa, cadeiras e cenário neon. Troque o visual no meio da partida.

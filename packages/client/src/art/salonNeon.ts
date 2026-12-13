@@ -107,7 +107,7 @@ export const NEON_SUITS: ReadonlyArray<{ suit: Suit; x: number; y: number; color
 ];
 
 /** Cadeira lounge: mesma silhueta da cadeira clássica, em estofado violeta com friso de neon no encosto. */
-function neonChair(p: Painter, cx: number, cy: number, side: Side, s = 1): void {
+export function neonChair(p: Painter, cx: number, cy: number, side: Side, s = 1): void {
   const R = (u: number, v: number, w: number, h: number, r: number, color: number, alpha?: number) => {
     const m = mapRect(side, cx, cy, u * s, v * s, w * s, h * s);
     p.rrect(m.x, m.y, m.w, m.h, r * s, color, alpha);
@@ -124,7 +124,7 @@ function neonChair(p: Painter, cx: number, cy: number, side: Side, s = 1): void 
   R(-22, -22, 44, 3, 1.5, 0xffffff, 0.35);
 }
 
-function neonStool(p: Painter, cx: number, cy: number, r = 15): void {
+export function neonStool(p: Painter, cx: number, cy: number, r = 15): void {
   p.circle(cx + 3, cy + 4, r + 1, 0x000000, 0.35);
   halo(p, cx, cy, r + 8, NEON.violet, 0.5);
   p.circle(cx, cy, r + 1.5, NEON.violet);
@@ -134,7 +134,7 @@ function neonStool(p: Painter, cx: number, cy: number, r = 15): void {
 }
 
 /** Planta de salão: folhas verde-água com contorno brilhante, em vaso escuro com aro de neon. */
-function neonPlant(p: Painter, cx: number, cy: number, s = 1): void {
+export function neonPlant(p: Painter, cx: number, cy: number, s = 1): void {
   p.circle(cx + 4 * s, cy + 5 * s, 24 * s, 0x000000, 0.3);
   halo(p, cx, cy, 34 * s, NEON.violet, 0.45);
   p.circle(cx, cy, 22.5 * s, NEON.violet);
@@ -163,7 +163,7 @@ function neonPlant(p: Painter, cx: number, cy: number, s = 1): void {
 }
 
 /** Computador futurista: tela curva holográfica sobre uma base fina, teclado com luz e mouse-orbe. */
-function neonComputer(p: Painter, x: number, y: number, w = 100): void {
+export function neonComputer(p: Painter, x: number, y: number, w = 100): void {
   const s = w / 100;
   const X = (v: number) => x + v * s;
   const Y = (v: number) => y + v * s;
@@ -195,7 +195,7 @@ function neonComputer(p: Painter, x: number, y: number, w = 100): void {
 }
 
 /** Caneca/copo neon: aro de vidro, líquido luminoso colorido. */
-function neonMug(p: Painter, cx: number, cy: number, s: number, color: number): void {
+export function neonMug(p: Painter, cx: number, cy: number, s: number, color: number): void {
   const r = 11 * s;
   p.circle(cx + 3 * s, cy + 4 * s, r + s, 0x000000, 0.35);
   halo(p, cx, cy, r + 10 * s, color, 0.5);
@@ -208,7 +208,7 @@ function neonMug(p: Painter, cx: number, cy: number, s: number, color: number): 
   p.circle(cx - 2 * s, cy - 2 * s, 1.6 * s, 0xffffff, 0.9);
 }
 
-function neonBottle(p: Painter, cx: number, cy: number, s: number, color: number): void {
+export function neonBottle(p: Painter, cx: number, cy: number, s: number, color: number): void {
   const r = 13 * s;
   p.circle(cx + 4 * s, cy + 5 * s, r + s, 0x000000, 0.35);
   halo(p, cx, cy, r + 12 * s, color, 0.5);
@@ -232,6 +232,19 @@ function doorArc(p: Painter, hx: number, hy: number, r: number, a0: number, a1: 
 
 const WALL = 20;
 const SIDE = 16;
+
+/** Piso de ladrilho neon para qualquer cenário (azul-marinho quase preto, rejunte violeta). */
+export function drawNeonFloor(p: Painter, w: number, h: number, seed = 5): void {
+  const rnd = lcg(seed);
+  for (let ty = 0; ty < h; ty += 40) {
+    for (let tx = 0; tx < w; tx += 40) {
+      p.rect(tx, ty, Math.min(40, w - tx), Math.min(40, h - ty), (tx / 40 + ty / 40) % 2 === 0 ? NEON.floorA : NEON.floorB);
+      if (rnd() < 0.5) p.rect(tx + Math.floor(rnd() * 9) * 4, ty + Math.floor(rnd() * 9) * 4, 2, 2, NEON.blue, 0.25);
+    }
+  }
+  for (let x = 0; x <= w; x += 40) p.rect(x, 0, 1, h, NEON.violet, 0.12);
+  for (let y = 0; y <= h; y += 40) p.rect(0, y, w, 1, NEON.violet, 0.12);
+}
 
 /** Desenho estático do salão neon (mesmas medidas do clássico). */
 export function drawSalonNeon(p: Painter): void {

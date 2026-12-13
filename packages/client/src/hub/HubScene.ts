@@ -5,8 +5,8 @@ import { drawCharacter, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { POSE_MS, poseAt, poseForEmote, restPose } from '../art/pose.ts';
 import type { PoseCtx, PoseKind } from '../art/pose.ts';
-import { SALON_COMPUTER, SALON_H, SALON_TABLES, SALON_W, drawSalon } from '../art/salon.ts';
-import { drawNeonLights, drawSalonNeon } from '../art/salonNeon.ts';
+import { SALON_COMPUTER, SALON_H, SALON_TABLES, SALON_W } from '../art/salon.ts';
+import { themeArt } from '../art/themes.ts';
 import { currentTheme, onThemeChange } from '../theme.ts';
 import type { Theme } from '../theme.ts';
 import { placements } from './placements.ts';
@@ -32,6 +32,8 @@ export interface HubHandle {
   emote(e: EmotePayload): void;
   /** Quem está falando na voz agora (anel em volta do boneco). */
   setSpeaking(ids: string[]): void;
+  /** Com uma janela aberta por cima (mesa, personagem…), o salão não reage a cliques nem teclas. */
+  setBlocked(blocked: boolean): void;
 }
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -66,6 +68,7 @@ class HubScene extends Phaser.Scene {
   private cleanup: Array<() => void> = [];
   private clock = 0;
   private speaking = new Set<string>();
+  private blocked = false;
   private rings: Phaser.GameObjects.Graphics | null = null;
   private moves = new Map<string, { kind: PoseKind; since: number; until: number; aim?: { a: number; b: number } }>();
 
@@ -98,13 +101,17 @@ class HubScene extends Phaser.Scene {
       zone.setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => glow.setVisible(true));
       zone.on('pointerout', () => glow.setVisible(false));
-      zone.on('pointerup', () => this.callbacks.onTable(t.id));
+      zone.on('pointerup', () => {
+        if (!this.blocked) this.callbacks.onTable(t.id);
+      });
     }
 
     const c = SALON_COMPUTER;
     const pc = this.add.zone(c.x + c.w / 2, c.y + c.h / 2, c.w, c.h);
     pc.setInteractive({ useHandCursor: true });
-    pc.on('pointerup', () => this.callbacks.onComputer());
+    pc.on('pointerup', () => {
+      if (!this.blocked) this.callbacks.onComputer();
+    });
 
     // Tocar no chão: o boneco vai até lá (desviando dos móveis). Arrastar ou tocar em mesa/computador não conta.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -113,7 +120,7 @@ class HubScene extends Phaser.Scene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer, over: unknown[]) => {
       const d = this.downAt;
       this.downAt = null;
-      if (over.length > 0 || !this.me || !d || Math.hypot(p.x - d.x, p.y - d.y) > 12) return;
+      if (this.blocked || over.length > 0 || !this.me || !d || Math.hypot(p.x - d.x, p.y - d.y) > 12) return;
       walkTo(this.me, p.worldX, p.worldY);
     });
 
@@ -126,7 +133,7 @@ class HubScene extends Phaser.Scene {
     const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd']);
     const down = (e: KeyboardEvent) => {
       const k = norm(e.key);
-      if (!MOVE_KEYS.has(k) || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (this.blocked || !MOVE_KEYS.has(k) || typing() || e.ctrlKey || e.metaKey || e.altKey) return;
       this.keys.add(k);
       if (k.startsWith('Arrow')) e.preventDefault(); // setas não rolam a página
     };
@@ -275,39 +282,44 @@ class HubScene extends Phaser.Scene {
     });
   }
 
-  /** Desenha o salão no visual escolhido (clássico ou neon): mesmas posições, só muda a aparência. */
+  /** Desenha o salão no visual escolhido (clássico, neon…): mesmas posições, só muda a aparência. */
   private paintTheme(): void {
-    const neon = this.theme === 'neon';
+    const art = themeArt(this.theme);
     this.bg.removeAll(true);
-    const painter = new PhaserPainter(this, this.bg);
-    if (neon) drawSalonNeon(painter);
-    else drawSalon(painter);
+    art.salon(new PhaserPainter(this, this.bg));
     this.neonLayer?.clear();
-    this.neonLayer?.setVisible(neon);
+    this.neonLayer?.setVisible(!!art.salonLights);
     for (const { g, cx, cy } of this.plateGfx) {
       g.clear();
-      if (neon) {
-        g.fillStyle(0x0b1030, 0.92);
-        g.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
-        g.lineStyle(1.5, 0x8b5cf6, 1);
+      g.fillStyle(art.plate.fill, art.plate.fillAlpha);
+      g.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
+      if (art.plate.stroke !== null) {
+        g.lineStyle(1.5, art.plate.stroke, 1);
         g.strokeRoundedRect(cx - 40, cy + 12, 80, 20, 8);
-      } else {
-        g.fillStyle(0x2a1608, 0.9);
-        g.fillRoundedRect(cx - 40, cy + 12, 80, 20, 8);
       }
     }
-    for (const pl of this.plates) pl.setColor(neon ? '#a5f3fc' : '#ffd37a');
+    for (const pl of this.plates) pl.setColor(art.plate.text);
     for (const { g, t } of this.hoverGfx) {
       g.clear();
-      g.fillStyle(neon ? 0x8b5cf6 : 0xffffff, neon ? 0.2 : 0.16);
+      g.fillStyle(art.hover.fill, art.hover.fillAlpha);
       g.fillRoundedRect(t.x, t.y, t.w, t.h, 16);
-      g.lineStyle(4, neon ? 0x22d3ee : 0xffd37a, 1);
+      g.lineStyle(4, art.hover.stroke, 1);
       g.strokeRoundedRect(t.x, t.y, t.w, t.h, 16);
     }
   }
 
   setSpeaking(ids: string[]): void {
     this.speaking = new Set(ids);
+  }
+
+  setBlocked(blocked: boolean): void {
+    this.blocked = blocked;
+    this.input.enabled = !blocked;
+    if (blocked) {
+      this.keys.clear();
+      this.downAt = null;
+      for (const { g } of this.hoverGfx) g.setVisible(false);
+    }
   }
 
   /** Anel pulsando em volta de quem está falando. */
@@ -401,9 +413,10 @@ class HubScene extends Phaser.Scene {
       if (label) label.setPosition(d.x - (seatedNow ? pl.fx : 0) * 30, d.y - (seatedNow ? pl.fy * 30 : -26));
     });
     this.drawRings(time);
-    if (this.theme === 'neon' && this.neonLayer && this.neonPainter) {
+    const lightsFor = themeArt(this.theme).salonLights;
+    if (lightsFor && this.neonLayer && this.neonPainter) {
       this.neonLayer.clear();
-      drawNeonLights(this.neonPainter, time);
+      lightsFor(this.neonPainter, time);
     }
   }
 }
@@ -420,7 +433,9 @@ export function createHub(host: HTMLElement, callbacks: HubCallbacks): HubHandle
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
     audio: { noAudio: true },
     banner: false,
+    // O Phaser também ouve a JANELA inteira: sem isto, soltar o clique num popup por cima do salão "clicava" na mesa de baixo.
+    input: { windowEvents: false },
     scene,
   });
-  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e), setSpeaking: (ids) => scene.setSpeaking(ids) };
+  return { destroy: () => game.destroy(true), update: (view, meId) => scene.setHall(view, meId), setPositions: (list) => scene.setPositions(list), emote: (e) => scene.emote(e), setSpeaking: (ids) => scene.setSpeaking(ids), setBlocked: (b) => scene.setBlocked(b) };
 }

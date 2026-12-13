@@ -14,6 +14,7 @@ export class HubController {
   private meId: string | null = null;
   private positions: HallPos[] = [];
   private speaking: string[] = [];
+  private blocked = false;
   private starting = false;
   private failed = false;
   private callbacks: HubCallbacks;
@@ -54,6 +55,12 @@ export class HubController {
     this.handle?.setSpeaking(ids);
   }
 
+  /** Janela aberta por cima do salão: o desenho não reage a cliques/teclas até fechar. */
+  setBlocked(blocked: boolean): void {
+    this.blocked = blocked;
+    this.handle?.setBlocked(blocked);
+  }
+
   /** Garante que o salão esteja rodando (chamado a cada redesenho enquanto a tela de salão está aberta). */
   start(): void {
     if (this.handle || this.starting || this.failed) return;
@@ -66,6 +73,7 @@ export class HubController {
         this.handle.update(this.view, this.meId);
         this.handle.setPositions(this.positions);
         this.handle.setSpeaking(this.speaking);
+        this.handle.setBlocked(this.blocked);
       })
       .catch((e: unknown) => {
         this.failed = true;
