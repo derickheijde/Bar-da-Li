@@ -50,6 +50,7 @@ import { emotePanelFor } from './character/emotePanel.ts';
 import type { EmoteCtx } from './character/emotePanel.ts';
 import { BarTube } from './media/bartube.ts';
 import { VoiceChat } from './voice/voice.ts';
+import { rulebookButton } from './rulebook/book.ts';
 import { Legal, themeLabel } from './legal/legal.ts';
 import { toggleTheme } from './theme.ts';
 import './style.css';
@@ -1274,6 +1275,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
     }));
   const tableWrap = h('div', { class: 'table-wrap' });
   table.mount(tableWrap);
+  tableWrap.appendChild(rulebookButton('uno'));
   table.update(game, seats);
 
   // Jogadores desconectados: o anfitrião pode removê-los depois de 60 s.
@@ -1453,6 +1455,7 @@ function presGameScreen(room: RoomView, view: PresView): HTMLElement {
   }));
   const tableWrap = h('div', { class: 'table-wrap' });
   presTable.mount(tableWrap);
+  tableWrap.appendChild(rulebookButton('presidente'));
   presTable.update(view, seats);
 
   return presScreen({

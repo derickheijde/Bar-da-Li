@@ -256,3 +256,6 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - **Denunciar roubo** (sempre, inclusive na tela de vitória): informa quem e o tipo (carta errada / escondeu na bunda / passou-recebeu carta). Certo: o acusado compra 2 e a carta volta à mão do ladrão (sem perder a vez). Errado: quem acusou compra 2. Prazo: até o início da próxima vez do ladrão; depois disso o roubo conta como sucesso. Denúncia certa na tela de vitória reabre a partida.
 - Na tela final: lista de roubos bem-sucedidos por jogador.
 - Decisões minhas: ofertas de passar carta expiram em 5 s sem penalidade; ROUBAR desliga após cada ação.
+
+## Livro de regras (v15)
+- Livro 📕 no canto inferior direito da mesa (UNO e Presidente). Abre uma janela com abas "UNO — Regras do Bar" (Hardcore explicado no fim) e "Presidente — Regras do Bar", com índice lateral. Visual próprio no tema Clássico (couro/papel) e Neon. Texto em `packages/client/src/rulebook/content.ts`: ao mudar uma regra, atualize-o também.

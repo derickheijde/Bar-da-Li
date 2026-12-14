@@ -970,3 +970,58 @@ html[data-theme='neon'] .pcard.joker { color: #c4b5fd; text-shadow: 0 0 8px #a78
 .start-row .primary { flex: 1; }
 .hc-toggle.on { outline: 3px solid #ff4fd8; background: #ff4fd8; color: #1a0a1f; font-weight: 700; }
 .table-panel h2 .hc-badge { margin-left: 8px; font-size: 0.6em; }
+
+/* ---- Livro de regras ---- */
+.table-wrap { position: relative; }
+.rulebook-btn { position: absolute; right: 8px; bottom: 8px; z-index: 5; padding: 0; background: none; box-shadow: none; border: 0; cursor: pointer; transform: rotate(-4deg); transition: transform .15s; }
+.rulebook-btn:hover, .rulebook-btn:focus-visible { transform: rotate(0deg) scale(1.08); }
+.rb-cover { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 54px; height: 70px; justify-content: center; border-radius: 3px 8px 8px 3px; background: linear-gradient(90deg, #4a1d12 0 10%, #8b2e1c 10% 100%); border: 2px solid #2b0e08; box-shadow: 2px 3px 0 rgba(0,0,0,.45); color: #f6dc9a; }
+.rb-title { font: 700 11px/1 Georgia, serif; letter-spacing: .5px; text-transform: uppercase; }
+.rb-mark { font-size: 20px; }
+html[data-theme='neon'] .rb-cover { background: linear-gradient(90deg, #1b1050 0 10%, #0e1236 10% 100%); border-color: #22d3ee; color: #e9d5ff; box-shadow: 0 0 10px #22d3ee, 0 0 22px rgba(167,139,250,.7); }
+html[data-theme='neon'] .rb-title { text-shadow: 0 0 8px #a78bfa; }
+
+.rb-back { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0,0,0,.65); }
+.rb-book { position: relative; width: min(920px, 100%); height: min(88vh, 760px); display: flex; flex-direction: column; border-radius: 10px 16px 16px 10px; background: #f7ecd0; color: #2a1a10; border: 3px solid #5a2a18; border-left-width: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6), inset 0 0 40px rgba(120,80,30,.18); font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+.rb-close { position: absolute; top: 6px; right: 8px; z-index: 3; min-height: 34px; min-width: 34px; padding: 0 8px; background: #8b2e1c; color: #fff; border-radius: 8px; font-size: 16px; }
+.rb-head { padding: 10px 52px 0 14px; border-bottom: 2px solid #c9a96a; }
+.rb-brand { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.rb-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.rb-tab { background: #e6d2a2; color: #2a1a10; border-radius: 8px 8px 0 0; padding: 6px 12px; min-height: 0; font-size: 14px; box-shadow: none; border: 1px solid #c9a96a; border-bottom: 0; }
+.rb-tab.on { background: #f7ecd0; font-weight: 700; position: relative; top: 2px; }
+.rb-body { display: flex; flex: 1; min-height: 0; }
+.rb-marks { width: 190px; flex: none; overflow-y: auto; padding: 10px 6px; border-right: 1px dashed #c9a96a; display: flex; flex-direction: column; gap: 4px; }
+.rb-mark-btn { text-align: left; background: transparent; color: #5a2a18; font-size: 13px; padding: 4px 8px; min-height: 0; box-shadow: none; border-radius: 6px; font-family: inherit; }
+.rb-mark-btn:hover { background: rgba(139,46,28,.12); }
+.rb-page { flex: 1; overflow-y: auto; padding: 14px 20px 24px; line-height: 1.45; font-size: 15px; }
+.rb-h1 { margin: 0 0 4px; font-size: 24px; color: #8b2e1c; }
+.rb-intro { margin: 0 0 12px; font-style: italic; }
+.rb-sec { margin: 0 0 16px; break-inside: avoid; }
+.rb-sec h3 { margin: 0 0 6px; font-size: 17px; border-bottom: 1px solid #c9a96a; color: #5a2a18; }
+.rb-sec p { margin: 6px 0; }
+.rb-sec ul { margin: 6px 0; padding-left: 20px; }
+.rb-sec li { margin: 3px 0; }
+.rb-tip { background: rgba(201,169,106,.3); border-left: 4px solid #8b2e1c; padding: 6px 10px; border-radius: 4px; }
+.rb-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+.rb-table th, .rb-table td { border: 1px solid #c9a96a; padding: 4px 8px; text-align: left; vertical-align: top; }
+.rb-table th { background: rgba(201,169,106,.35); }
+@media (max-width: 640px) {
+  .rb-marks { display: none; }
+  .rb-book { height: 92vh; border-left-width: 8px; }
+  .rb-page { padding: 12px; font-size: 14px; }
+}
+/* neon */
+html[data-theme='neon'] .rb-book { background: #0d1130; color: #e8e6ff; border-color: #22d3ee; border-left-color: #7c3aed; font-family: inherit; box-shadow: 0 0 18px #22d3ee, 0 0 44px rgba(124,58,237,.6), inset 0 0 40px rgba(124,58,237,.25); }
+html[data-theme='neon'] .rb-head { border-bottom-color: #7c3aed; }
+html[data-theme='neon'] .rb-brand { color: #a5f3fc; text-shadow: 0 0 8px #22d3ee; }
+html[data-theme='neon'] .rb-tab { background: #181d4a; color: #c7d2fe; border-color: #4c3b9e; border-radius: 10px 10px 0 0; }
+html[data-theme='neon'] .rb-tab.on { background: #0d1130; color: #fff; box-shadow: 0 -2px 10px #a78bfa; }
+html[data-theme='neon'] .rb-marks { border-right-color: #4c3b9e; }
+html[data-theme='neon'] .rb-mark-btn { color: #a5b4fc; }
+html[data-theme='neon'] .rb-mark-btn:hover { background: rgba(124,58,237,.3); }
+html[data-theme='neon'] .rb-h1 { color: #f0abfc; text-shadow: 0 0 12px #c026d3; }
+html[data-theme='neon'] .rb-sec h3 { color: #67e8f9; border-bottom-color: #4c3b9e; text-shadow: 0 0 6px rgba(34,211,238,.6); }
+html[data-theme='neon'] .rb-tip { background: rgba(124,58,237,.22); border-left-color: #22d3ee; }
+html[data-theme='neon'] .rb-table th, html[data-theme='neon'] .rb-table td { border-color: #4c3b9e; }
+html[data-theme='neon'] .rb-table th { background: rgba(124,58,237,.3); }
+html[data-theme='neon'] .rb-close { background: #7c3aed; box-shadow: 0 0 10px #a78bfa; }
