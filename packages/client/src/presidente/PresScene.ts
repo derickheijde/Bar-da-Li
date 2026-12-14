@@ -158,6 +158,7 @@ class PresScene extends Phaser.Scene {
         pose,
         ctx,
         cards: miniCardCount(player.handCount),
+        cardBack: currentTheme(),
       });
       g.setAlpha(info && !info.connected ? 0.45 : player.place !== null || player.handCount === 0 ? 0.7 : 1);
     }

@@ -32,6 +32,8 @@ export interface DrawOpts {
   ctx: PoseCtx;
   /** Quantas cartas fechadas ele segura na mesa (0 a 7). */
   cards: number;
+  /** Verso das cartas fechadas na mão: acompanha o visual escolhido. */
+  cardBack?: 'classic' | 'neon';
   /** Cartas jogadas ou cartas na mão aparecem na distância ctx.rest. */
   scale?: number;
 }
@@ -196,10 +198,32 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
       ]);
       poly(pts, color, alpha);
     };
-    card(13.5, 19.5, 0x3a2410);
-    card(12.5, 18.5, 0xf5d9a8);
-    card(10, 16, 0x5a2d0c);
-    dot(a, b, 4, 0xe0a030);
+    const at = (ca: number, cb: number): [number, number] => [
+      a + ca * Math.cos(ang) - cb * Math.sin(ang),
+      b + ca * Math.sin(ang) + cb * Math.cos(ang),
+    ];
+    if (o.cardBack === 'neon') {
+      // mesmo verso do monte: moldura violeta/ciano, medalhão central e losangos coloridos nos cantos
+      card(15.5, 21.5, 0x8b5cf6, 0.28);
+      card(13.5, 19.5, 0x8b5cf6);
+      card(12.5, 18.5, 0x0a0f2c);
+      card(11, 17, 0x22d3ee);
+      card(10.3, 16.3, 0x0a0f2c);
+      const [cx, cy] = at(0, 0);
+      dot(cx, cy, 6.2, 0x22d3ee);
+      dot(cx, cy, 5, 0x0a0f2c);
+      dot(cx, cy, 2.6, 0x8b5cf6, 0.9);
+      const pips: Array<[number, number, number]> = [[-12.5, -6.5, 0xff3b6b], [-12.5, 6.5, 0x38bdf8], [12.5, -6.5, 0x34f5a0], [12.5, 6.5, 0xffd23f]];
+      for (const [pa, pb, col] of pips) {
+        const [px, py] = at(pa, pb);
+        dot(px, py, 2.3, col);
+      }
+    } else {
+      card(13.5, 19.5, 0x3a2410);
+      card(12.5, 18.5, 0xf5d9a8);
+      card(10, 16, 0x5a2d0c);
+      dot(a, b, 4, 0xe0a030);
+    }
   }
 
   // ---- mãos (por cima das cartas)
@@ -287,7 +311,7 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
 }
 
 /** Desenha só o personagem, sentado de frente para cima (usado no editor e nas listas). */
-export function drawPreview(p: Painter, look: Appearance, cx: number, cy: number, scale: number, clock = 0, cards = 5): void {
+export function drawPreview(p: Painter, look: Appearance, cx: number, cy: number, scale: number, clock = 0, cards = 5, cardBack: 'classic' | 'neon' = 'classic'): void {
   const ctx: PoseCtx = { rest: 60, reach: 120, spread: 20 };
-  drawCharacter(p, look, { x: cx, y: cy, fx: 0, fy: -1, pose: restPose(ctx, clock), ctx, cards, scale });
+  drawCharacter(p, look, { x: cx, y: cy, fx: 0, fy: -1, pose: restPose(ctx, clock), ctx, cards, scale, cardBack });
 }

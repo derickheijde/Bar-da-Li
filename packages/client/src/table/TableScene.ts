@@ -184,6 +184,7 @@ class TableScene extends Phaser.Scene {
         pose,
         ctx,
         cards: miniCardCount(player.handCount),
+        cardBack: currentTheme(),
       });
       g.setAlpha(info && !info.connected ? 0.45 : 1);
     }
