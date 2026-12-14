@@ -10,7 +10,7 @@ const card = (kind: Card['kind'], color: Card['color'] = 'red', value?: number):
 function view(over: Partial<GameView> = {}): GameView {
   const top = card('number', 'red', 5);
   return {
-    you: 'a', phase: 'playing',
+    you: 'a', phase: 'playing', mode: 'standard', hc: null,
     players: [{ id: 'a', handCount: 5 }, { id: 'b', handCount: 5 }, { id: 'c', handCount: 5 }],
     currentPlayerId: 'a', direction: 1, topCard: top, activeColor: 'red',
     drawPileCount: 50, discardCount: 1, hand: [], playableCardIds: [], canDraw: false, canPass: false,

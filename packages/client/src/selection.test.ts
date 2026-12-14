@@ -230,7 +230,7 @@ describe('modo Hardcore: ROUBAR ligado', () => {
     assert.equal(previewSelection(view({ hand: [w], mode: 'hardcore', hc: hc(true) }), sel).canConfirm, false);
     assert.equal(previewSelection(view({ hand: [w], mode: 'hardcore', hc: hc(true) }), { ids: [w.id], colors: { [w.id]: 'blue' } }).canConfirm, true);
     const b = num('blue', 3);
-    const pend = previewSelection(view({ hand: [b], mode: 'hardcore', hc: hc(true), pending: { total: 2, kind: 'draw2' } as GameView['pending'] }), { ids: [b.id], colors: {} });
+    const pend = previewSelection(view({ hand: [b], mode: 'hardcore', hc: hc(true), pending: { total: 2, senderId: 'other' } }), { ids: [b.id], colors: {} });
     assert.equal(pend.canConfirm, false);
   });
 

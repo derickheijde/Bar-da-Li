@@ -884,7 +884,7 @@ io.on('connection', (socket: GameSocket) => {
         return reply(ack, failure('WRONG_STATE', 'Não há partida em andamento.'));
       }
       const actionId = payload?.actionId as string;
-      let action: GameAction | null = null;
+      let action: GameAction;
       switch (kind) {
         case 'steal_arm':
         case 'steal_disarm':
