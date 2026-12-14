@@ -1262,7 +1262,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
     } else if (game.hasDrawn) {
       hint = 'Você já comprou neste turno: jogue (uma ou mais cartas) ou passe a vez.';
     } else if (state.selection.ids.length === 0) {
-      hint = 'Jogue, compre uma carta (uma vez por turno) ou passe a vez.';
+      hint = 'Jogue ou compre uma carta. Só dá para passar a vez depois de comprar.';
     }
   }
 

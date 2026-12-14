@@ -493,6 +493,9 @@ function doPass(state: GameState, index: number): ActionResult {
   if (state.pending) {
     return err('CANNOT_PASS', 'Há uma compra acumulada: responda com uma carta ou compre.');
   }
+  if (!state.hasDrawn) {
+    return err('CANNOT_PASS', 'Para passar a vez, compre uma carta primeiro.');
+  }
   const events: GameEvent[] = [{ type: 'passed', playerId: state.players[index]!.id }];
   moveTurn(state, 1, events);
   return { ok: true, events };

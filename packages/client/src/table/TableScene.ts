@@ -1,7 +1,7 @@
 import type { Appearance } from '@boteco/shared';
 import Phaser from 'phaser';
 import type { Card, EmotePayload, GameView } from '@boteco/shared';
-import { COLOR_LABELS, DEFAULT_LOOK } from '@boteco/shared';
+import { DEFAULT_LOOK } from '@boteco/shared';
 import { drawCharacter, poseCtxFor, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
 import { STEAL_LABELS } from '@boteco/shared';
@@ -371,22 +371,19 @@ class TableScene extends Phaser.Scene {
     }
   }
 
-  /** Sentido, cor ativa e fim de jogo: num cantinho, para não atrapalhar a mesa. */
+  /** Sentido e fim de jogo: num cantinho, para não atrapalhar a mesa. */
   private drawHud(view: GameView): void {
+    // Só o sentido da mesa; a cor ativa já aparece no contorno da carta do topo.
     const bg = this.add.graphics();
     bg.fillStyle(0x2a1608, 0.78);
-    bg.fillRoundedRect(10, 10, 168, 34, 10);
-    bg.fillStyle(themeArt(currentTheme()).cards.ringColors[view.activeColor], 1);
-    bg.fillCircle(30, 27, 9);
-    bg.lineStyle(2, 0xffffff, 1);
-    bg.strokeCircle(30, 27, 9);
+    bg.fillRoundedRect(10, 10, 44, 34, 10);
     this.dyn.add(bg);
     this.dyn.add(
       this.add
-        .text(48, 27, `${view.direction === 1 ? '↻' : '↺'}  ${COLOR_LABELS[view.activeColor]}`, {
-          fontFamily: FONT, fontSize: '16px', color: '#ffd37a', fontStyle: 'bold',
+        .text(32, 27, view.direction === 1 ? '↻' : '↺', {
+          fontFamily: FONT, fontSize: '20px', color: '#ffd37a', fontStyle: 'bold',
         })
-        .setOrigin(0, 0.5),
+        .setOrigin(0.5),
     );
     if (view.phase === 'finished' && view.winnerId) {
       const winner = this.seatInfo.find((s) => s.id === view.winnerId)?.name ?? 'Alguém';

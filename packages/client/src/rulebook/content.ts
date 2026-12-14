@@ -47,7 +47,7 @@ export const UNO_ARTICLE: Article = {
         p('Jogue uma carta que combine com a do topo da mesa em cor, número ou símbolo. Coringas servem sempre (quando não há compra acumulada).'),
         ul(
           'Comprar: uma vez por turno, tendo ou não carta para jogar. Você compra 1 carta e continua na vez: pode jogar (a comprada ou outra) ou passar.',
-          'Passar: livre, a qualquer momento do turno, mesmo sem ter comprado. Não vale quando há compra acumulada.',
+          'Passar a vez: só depois de comprar. Sem carta para jogar, compre e então passe. Tem carta, mas quer guardá-la? Compre uma carta primeiro e só então o botão Passar libera. Não vale quando há compra acumulada.',
           'Se o monte acabar, o descarte é reembaralhado. Se mesmo assim faltar carta, você compra o que existir.',
         ),
         tip('Dica: toque no monte de descarte para ver todas as cartas já jogadas.'),

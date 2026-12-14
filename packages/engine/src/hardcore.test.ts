@@ -16,6 +16,11 @@ const send = (cardId: string): GameAction => ({ type: 'offer_send', actionId: id
 const giveBack = (): GameAction => ({ type: 'give_back', actionId: id() });
 const accuse = (targetId: string, claim: StealKind): GameAction => ({ type: 'accuse', actionId: id(), targetId, claim });
 const passTurn = (): GameAction => ({ type: 'pass', actionId: id() });
+/** Passar exige comprar antes. */
+const drawThenPass = (g: GameState, who: string) => {
+  ok(applyAction(g, who, { type: 'draw', actionId: id() }));
+  return applyAction(g, who, passTurn());
+};
 
 function hard(nPlayers: number, o: Parameters<typeof table>[1] = {}): GameState {
   const g = table(nPlayers, o);
@@ -75,8 +80,8 @@ describe('Hardcore: jogar carta errada', () => {
     assert.equal(countCards(g), total);
     // a vez dá a volta até p0 sem denúncia
     assert.equal(g.players[g.currentIndex]!.id, 'p2');
-    ok(applyAction(g, 'p2', passTurn()));
-    ok(applyAction(g, 'p1', passTurn()));
+    ok(drawThenPass(g, 'p2'));
+    ok(drawThenPass(g, 'p1'));
     assert.equal(g.players[g.currentIndex]!.id, 'p0');
     assert.equal(g.hc!.thefts[0]!.status, 'success');
   });
@@ -137,8 +142,8 @@ describe('Hardcore: jogar carta errada', () => {
     const g = hard(3, { top: num('green', 9), hands: { 0: [bad, ...filler(3)] } });
     ok(applyAction(g, 'p0', arm()));
     ok(applyAction(g, 'p0', stealPlay([bad.id])));
-    ok(applyAction(g, 'p1', passTurn()));
-    ok(applyAction(g, 'p2', passTurn()));
+    ok(drawThenPass(g, 'p1'));
+    ok(drawThenPass(g, 'p2'));
     const before = hand(g, 1).length;
     ok(applyAction(g, 'p1', accuse('p0', 'wrong_card')));
     assert.equal(hand(g, 1).length, before + 2, 'tarde demais: denúncia errada');

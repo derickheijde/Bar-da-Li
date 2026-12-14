@@ -307,16 +307,19 @@ describe('compra e passe', () => {
     assert.equal(handOf(g, 0).length, 1);
   });
 
-  it('pode passar a vez com ou sem carta jogável, comprando ou não', () => {
+  it('só passa a vez depois de comprar (com ou sem carta jogável)', () => {
     const g = rig(base(2), {
       top: num('red', 5),
       current: 0,
       hands: [[num('red', 1)], [num('blue', 2)]],
       drawPile: [num('red', 9)],
     });
-    assert.ok(applyAction(g, 'p0', pass()).ok); // tem carta jogável e passa sem comprar
+    expectFail(applyAction(g, 'p0', pass()), 'CANNOT_PASS'); // sem comprar não passa, mesmo tendo carta jogável
+    assert.equal(g.currentIndex, 0);
+    applyAction(g, 'p0', draw()); // tem carta jogável, mas guarda: compra e só então passa
+    assert.ok(applyAction(g, 'p0', pass()).ok);
     assert.equal(g.currentIndex, 1);
-    assert.equal(g.players[0]!.hand.length, 1);
+    assert.equal(g.players[0]!.hand.length, 2);
 
     const g2 = rig(base(2), { top: num('red', 5), current: 0, hands: [[num('blue', 1)], [num('blue', 2)]], drawPile: [num('red', 9)] });
     applyAction(g2, 'p0', draw());

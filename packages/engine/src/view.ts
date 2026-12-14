@@ -40,7 +40,7 @@ export function getPlayerView(
     hand: [...me.hand],
     playableCardIds: playable,
     canDraw: myTurn && !frozen && !state.hasDrawn,
-    canPass: myTurn && !frozen && state.pending === null,
+    canPass: myTurn && !frozen && state.pending === null && state.hasDrawn,
     hasDrawn: myTurn && state.hasDrawn,
     discardHistory: [...state.discardPile],
     lastPlay: state.lastPlay ? { ...state.lastPlay } : null,

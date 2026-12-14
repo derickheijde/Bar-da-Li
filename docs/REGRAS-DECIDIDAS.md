@@ -259,3 +259,7 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 
 ## Livro de regras (v15)
 - Livro 📕 no canto inferior direito da mesa (UNO e Presidente). Abre uma janela com abas "UNO — Regras do Bar" (Hardcore explicado no fim) e "Presidente — Regras do Bar", com índice lateral. Visual próprio no tema Clássico (couro/papel) e Neon. Texto em `packages/client/src/rulebook/content.ts`: ao mudar uma regra, atualize-o também.
+
+## v15.1: passar a vez só depois de comprar (substitui o item 19 no que conflitar)
+- Passar a vez sem pilha pendente **só é permitido depois de comprar** a carta do turno (tendo ou não carta jogável). Quem tem a carta certa mas quer guardá-la compra primeiro. Sem carta no monte, a compra vale (compra o que existir) e libera o passe.
+- A cor ativa deixou de aparecer num selo no canto da mesa: ela já está no contorno da carta do topo. O canto mostra só o sentido (↻/↺).
