@@ -806,7 +806,14 @@ html[data-theme='neon'] .card-face.c-wild {
   color: #fff; background: linear-gradient(135deg, rgba(255, 59, 107, .35) 25%, rgba(56, 189, 248, .35) 25% 50%, rgba(52, 245, 160, .35) 50% 75%, rgba(255, 210, 63, .35) 75%), #0a0f2c;
   border-color: #a78bfa; box-shadow: 0 0 10px #8b5cf6;
 }
-html[data-theme='neon'] .card-face.back { background: #0a0f2c; color: #22d3ee; border: 2px solid #8b5cf6; box-shadow: 0 0 10px #8b5cf6; }
+html[data-theme='neon'] .card-face.back {
+  color: #22d3ee; border: 2px solid #8b5cf6; box-shadow: 0 0 12px #8b5cf6, inset 0 0 8px rgba(34, 211, 238, .45); text-shadow: none;
+  background:
+    radial-gradient(circle at 50% 50%, #0a0f2c 0 22%, rgba(34, 211, 238, .9) 23% 25%, transparent 26%),
+    repeating-linear-gradient(45deg, rgba(139, 92, 246, .35) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(34, 211, 238, .3) 0 1px, transparent 1px 9px),
+    #0a0f2c;
+}
 html[data-theme='neon'] .card-btn.playable .card-face { box-shadow: 0 0 0 2px #22d3ee, 0 0 16px #22d3ee; }
 html[data-theme='neon'] .card-btn.selected .card-face { box-shadow: 0 0 0 3px #fff, 0 0 16px #a78bfa; }
 html[data-theme='neon'] .card-btn.drawn .card-face { outline-color: #22d3ee; }
@@ -814,3 +821,130 @@ html[data-theme='neon'] .pcard { background: #0a0f2c; border: 2px solid #22d3ee;
 html[data-theme='neon'] .pcard.red { color: #ff5c8a; text-shadow: 0 0 8px #ff5c8a; }
 html[data-theme='neon'] .pcard.black { color: #e0e7ff; text-shadow: 0 0 8px #a5b4fc; }
 html[data-theme='neon'] .pcard.joker { color: #c4b5fd; text-shadow: 0 0 8px #a78bfa; }
+
+/* =====================================================================================
+   Tudo numa tela só (sem rolar): salão, UNO e Presidente.
+   - Telas largas (computador / celular deitado): o desenho fica à esquerda, calculado pela ALTURA da janela,
+     e as informações ficam numa coluna à direita. A faixa de baixo é reservada para voz / BarTube / privacidade,
+     então nada fica por cima de nada.
+   - Telas estreitas (celular em pé): tudo empilhado, em tamanho compacto.
+   Para uma tela nova que deva caber sem rolar: use .fit-screen > .fit-head + .fit-body > (.fit-main + .fit-side).
+   ===================================================================================== */
+.fit-screen { max-width: 640px; padding: 8px 12px 104px; gap: 8px; }
+.hub-screen.fit-screen { max-width: 860px; }
+.fit-screen .brand { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.fit-screen .brand-mug { font-size: 28px; }
+.fit-screen .brand h1 { font-size: 24px; margin: 0; }
+.fit-screen .brand .tagline { display: none; }
+.fit-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.fit-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fit-main, .fit-side { min-width: 0; }
+.fit-side { display: flex; flex-direction: column; gap: 6px; }
+.fit-card { padding: 10px 12px; gap: 8px; }
+.fit-screen .hall-bar { padding: 0; gap: 6px 10px; }
+.fit-screen .hall-bar button, .fit-screen .table-bar .mini { min-height: 34px; padding: 4px 12px; font-size: 14px; }
+.fit-screen .hub-wrap, .fit-screen .table-wrap { margin: 0; }
+.fit-screen .hub-canvas { max-width: min(100%, calc(40dvh * 1.25)); }
+.fit-screen .table-canvas { max-width: min(100%, calc(34dvh * 1.538)); }
+.fit-screen .emotes { margin: 4px 0 0; gap: 4px; }
+.fit-screen .emote-btn { width: 34px; height: 34px; font-size: 18px; border-radius: 9px; }
+.fit-screen .emote-row { gap: 4px; flex-wrap: nowrap; }
+.fit-screen .hall-actions > button { flex: 1 1 0; }
+.fit-screen .chips .chip { padding: 1px 9px; font-size: 12px; }
+.fit-screen .hall-actions { margin-top: 0; }
+.fit-screen .table-panel { margin: 0; padding: 10px 12px; gap: 6px; }
+.fit-screen .table-panel h2 { font-size: 17px; margin: 0; }
+.fit-screen .table-panel h3 { margin: 2px 0; font-size: 15px; }
+.fit-screen .tip { display: none; }
+.fit-screen .players { gap: 4px; }
+.fit-screen .player { padding: 3px 10px; gap: 8px; }
+.fit-screen .player .avatar { width: 28px; height: 28px; font-size: 17px; }
+.fit-side .status { font-size: 18px; }
+.fit-side .label { margin: 2px 0 0; font-size: 13px; }
+.fit-side .hand { gap: 4px; }
+.fit-side .card-face { width: 44px; height: 64px; font-size: 22px; }
+.fit-side .hand.many .card-face { width: 34px; height: 50px; font-size: 17px; border-width: 2px; }
+.fit-side .pcard { width: 42px; height: 60px; font-size: 19px; }
+.fit-side .pcard small { font-size: 15px; }
+.fit-side .hand.many .pcard { width: 34px; height: 48px; font-size: 16px; }
+.fit-side .hand.many .pcard small { font-size: 13px; }
+.fit-side .last-play { margin: 0; padding: 4px 8px; font-size: 13px; }
+.fit-side .alert { padding: 6px 10px; font-size: 13px; }
+.fit-side .scores { margin: 0; gap: 3px; }
+.fit-side .score { padding: 3px 8px; font-size: 13px; gap: 6px; }
+.fit-side .score .avatar { width: 22px; height: 22px; font-size: 14px; }
+.fit-side .link { margin-top: 0; padding: 4px; }
+.fit-side .msg { padding: 6px 10px; }
+
+@media (min-width: 820px) and (min-height: 500px) {
+  .fit-screen, .hub-screen.fit-screen {
+    max-width: 1380px; height: calc(100dvh - 14px); padding: 8px 16px 100px; box-sizing: border-box;
+    --sidew: 310px;
+  }
+  .fit-body { flex-direction: row; align-items: stretch; gap: 14px; flex: 1 1 auto; min-height: 0; }
+  .fit-main { flex: 0 0 auto; width: var(--cw); }
+  .fit-side { flex: 1 1 var(--sidew); min-width: var(--sidew); overflow-y: auto; overflow-x: hidden; padding-right: 2px; align-self: stretch; }
+  .fit-card { flex: 1 1 auto; min-height: 0; }
+
+  .hub-screen.fit-screen {
+    --chrome: 176px; --ar: 1.25;
+    --cw: max(320px, min(calc((100dvh - var(--chrome)) * var(--ar)), calc(100vw - 32px - 14px - var(--sidew))));
+  }
+  .fit-card {
+    --chrome: 320px; --ar: 1.538;
+    --cw: max(320px, min(calc((100dvh - var(--chrome)) * var(--ar)), calc(100vw - 32px - 26px - 14px - var(--sidew))));
+  }
+  .fit-screen .hub-canvas, .fit-screen .table-canvas { width: 100%; max-width: none; margin: 0; }
+  .fit-screen .brand { justify-content: flex-start; }
+}
+
+/* BarTube: o ícone nasce na faixa de baixo, ao lado do rodapé de privacidade (pode ser arrastado) */
+@media (min-width: 700px) { .bt-chip { right: 264px; bottom: 12px; } }
+
+/* janelas baixas (notebook com barras do navegador): aperta um pouco mais para continuar sem rolar */
+@media (min-width: 820px) and (min-height: 500px) and (max-height: 760px) {
+  .hub-screen.fit-screen { --chrome: 160px; }
+  .fit-card { --chrome: 290px; }
+  .fit-screen { padding-bottom: 92px; gap: 4px; }
+  .fit-screen .brand h1 { font-size: 20px; }
+  .fit-screen .player { padding: 1px 8px; }
+  .fit-screen .player .avatar { width: 24px; height: 24px; font-size: 15px; }
+  .fit-screen .table-panel { padding: 8px 10px; gap: 4px; }
+  .fit-screen .table-panel h3 { display: none; }
+  .fit-side { gap: 4px; }
+  .fit-side .score { padding: 1px 8px; }
+  .fit-side .card-face { width: 40px; height: 58px; font-size: 20px; }
+  .fit-side .pcard { width: 38px; height: 54px; font-size: 17px; }
+}
+
+/* celular em pé: encolhe o desenho e os textos de apoio para tudo continuar na mesma tela */
+@media (max-width: 819px) {
+  .fit-screen { padding-bottom: 96px; gap: 4px; }
+  .fit-screen .hub-canvas { max-width: min(100%, calc(30dvh * 1.25)); }
+  .fit-screen .table-canvas { max-width: min(100%, calc(27dvh * 1.538)); }
+  .fit-screen .brand h1 { font-size: 20px; }
+  .fit-screen .hall-bar .muted { display: none; }
+  .fit-screen .table-panel .muted.small { display: none; }
+  .fit-screen .table-panel h3 { display: none; }
+  .fit-screen .table-panel { padding: 8px 10px; gap: 4px; }
+  .fit-screen .player { padding: 1px 8px; }
+  .fit-screen .player .avatar { width: 24px; height: 24px; font-size: 15px; }
+  .fit-side .card-face { width: 40px; height: 58px; font-size: 20px; }
+  .fit-side .pcard { width: 38px; height: 54px; font-size: 17px; }
+  .fit-card { padding: 8px 10px; }
+}
+@media (max-width: 819px) {
+  .fit-screen { padding-bottom: 84px; }
+  .fit-screen .hub-canvas { max-width: min(100%, calc(26dvh * 1.25)); }
+  .fit-screen .table-canvas { max-width: min(100%, calc(20dvh * 1.538)); }
+  .fit-side .scores .cards-left, .fit-side .scores .pts + .muted { display: none; }
+}
+@media (max-width: 819px) {
+  .fit-side .card-face { width: 34px; height: 50px; font-size: 17px; border-width: 2px; }
+  .fit-side .pcard { width: 33px; height: 47px; font-size: 15px; border-width: 2px; }
+  .fit-side .pcard small { font-size: 12px; }
+  .fit-side .hand { gap: 3px; }
+  .fit-side .preview { padding: 4px 8px; gap: 4px; }
+  .fit-side .preview .row button { min-height: 34px; padding: 4px 14px; }
+  .fit-side .status { font-size: 16px; }
+}

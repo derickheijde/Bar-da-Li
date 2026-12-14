@@ -241,3 +241,8 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 ## Andar no salão e cartas por visual
 - **Sem "teletransporte":** a posição de rotina vinda do servidor (que chega atrasada pela rede) não puxa mais o meu boneco para trás. Só o aviso `hall:correct`, enviado quando o servidor recusa um passo, reposiciona. O servidor passou a ter um "crédito de distância" que cresce com o tempo, então pacotes que chegam colados após um atraso não são mais recusados.
 - **Cartas por visual:** cada visual define também as cartas (`cards` em `art/themes.ts`, desenho em `art/cardsArt.ts` para as mesas gráficas, e o CSS `html[data-theme='x'] .card-face / .pcard` para as cartas em HTML). **Todo visual novo deve trazer suas cartas.** A troca vale ao vivo.
+
+## Tudo numa tela, sons e verso neon
+- **Sem rolagem:** salão, UNO e Presidente usam `.fit-screen` (cabeçalho compacto + `.fit-body` com `.fit-main` = desenho e `.fit-side` = informações). Em tela larga o desenho é dimensionado pela ALTURA da janela e as informações ficam numa coluna à direita; a faixa de baixo (≈100 px) é reservada para voz, BarTube e privacidade, então nada fica por cima de nada. Em celular em pé tudo empilha em tamanho compacto. Verificado em 1600×781, 1366×650, 1000×700, 1920×940 e 390×844. Tela nova que deva caber sem rolar: reutilizar essas classes.
+- **Sons** (`sfx.ts`, sintetizados, respeitam "Som desligado"): sininho ao criar/entrar num salão; dois blips subindo ao entrar na voz, descendo ao sair; toquinhos mais baixos quando outra pessoa entra/sai da chamada.
+- **Verso neon** das cartas: mesas gráficas (`cardsArt.ts`) e cartas em HTML (`.card-face.back`).

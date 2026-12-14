@@ -106,3 +106,8 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 ## Andar e cartas neon (manual)
 1. Ande pelo salão (teclado e toque) por um minuto, com outra pessoa mexendo: o boneco não deve voltar sozinho para trás.
 2. Em Visual: Neon, abra UNO e Presidente: cartas da mesa (monte, descarte, verso) e da mão em estilo neon; troque o visual no meio da partida.
+
+## Uma tela só, sons e verso neon (manual)
+1. Em janelas de tamanhos diferentes, o salão, a mesa (lobby) e o jogo não precisam de rolagem; nada cobre nada.
+2. Criar/entrar num salão toca o sininho; entrar na voz e sair tocam sons diferentes; outra pessoa entrando/saindo toca um toque baixinho.
+3. Visual Neon: o monte e as cartas viradas têm verso neon.

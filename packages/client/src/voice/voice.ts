@@ -1,3 +1,4 @@
+import { playSfx, voiceDiff } from '../sfx.ts';
 import type { Ack, VoiceIceServer, VoiceSignal } from '@boteco/shared';
 import { h } from '../dom.ts';
 import { makeDraggable } from '../ui-drag.ts';
@@ -110,8 +111,15 @@ export class VoiceChat {
 
   /** `voice:state`: quem está na voz agora. */
   onState(ids: string[]): void {
+    const prev = this.ids;
     this.ids = ids;
     if (this.joined) {
+      if (this.seenSelf) {
+        // como no Discord: um toquinho quando alguém entra ou sai da chamada
+        const d = voiceDiff(prev, ids, this.meId);
+        if (d.joined.length > 0) playSfx('peerJoin');
+        else if (d.left.length > 0) playSfx('peerLeave');
+      }
       if (ids.includes(this.meId)) this.seenSelf = true;
       else if (this.seenSelf) {
         // O servidor nos tirou da voz (conexão caiu e voltou).
@@ -215,6 +223,7 @@ export class VoiceChat {
       return this.abortJoin();
     }
     this.joined = true;
+    playSfx('voiceJoin');
     this.busy = false;
     this.seenSelf = false;
     this.micOn = true;
@@ -235,6 +244,7 @@ export class VoiceChat {
 
   private async leave(): Promise<void> {
     const api = this.api;
+    if (this.joined) playSfx('voiceLeave');
     this.teardown();
     if (api) await api.leave().catch(() => {});
     this.render();

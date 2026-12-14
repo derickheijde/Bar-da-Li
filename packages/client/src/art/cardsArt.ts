@@ -82,11 +82,41 @@ export const NEON_CARDS: CardArt = {
     g.fillStyle(0x0a0f2c, 1);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
     glowFrame(g, w, h, 0x8b5cf6);
+    // moldura interna ciano
     g.lineStyle(1.5, 0x22d3ee, 0.9);
     g.strokeRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, 4);
-    g.lineStyle(1, 0x8b5cf6, 0.5);
-    g.lineBetween(-w / 2 + 5, -h / 4, w / 2 - 5, -h / 4);
-    g.lineBetween(-w / 2 + 5, h / 4, w / 2 - 5, h / 4);
+    // losangos neon aninhados (violeta e ciano alternados)
+    const iw = w / 2 - 6;
+    const ih = h / 2 - 6;
+    for (let k = 0; k < 3; k++) {
+      const f = 0.95 - k * 0.2;
+      g.lineStyle(1, k % 2 === 0 ? 0x8b5cf6 : 0x22d3ee, 0.55);
+      g.strokePoints([{ x: 0, y: -ih * f }, { x: iw * f, y: 0 }, { x: 0, y: ih * f }, { x: -iw * f, y: 0 }], true);
+    }
+    // quatro "naipes" em losango, um em cada canto, nas cores do neon
+    const pip = Math.max(2.5, w * 0.07);
+    const corners: Array<[number, number, number]> = [
+      [-iw + pip + 2, -ih + pip + 2, NEON_CARD_COLORS.red],
+      [iw - pip - 2, -ih + pip + 2, NEON_CARD_COLORS.blue],
+      [-iw + pip + 2, ih - pip - 2, NEON_CARD_COLORS.green],
+      [iw - pip - 2, ih - pip - 2, NEON_CARD_COLORS.yellow],
+    ];
+    for (const [cx, cy, col] of corners) {
+      g.fillStyle(col, 0.25);
+      g.fillCircle(cx, cy, pip * 1.6);
+      g.fillStyle(col, 1);
+      g.fillPoints([{ x: cx, y: cy - pip }, { x: cx + pip, y: cy }, { x: cx, y: cy + pip }, { x: cx - pip, y: cy }], true);
+    }
+    // medalhão central aceso (a caneca fica por cima)
+    const r = Math.min(w, h) * 0.27;
+    g.fillStyle(0x0a0f2c, 1);
+    g.fillCircle(0, 0, r + 2);
+    g.lineStyle(5, 0x8b5cf6, 0.25);
+    g.strokeCircle(0, 0, r + 2);
+    g.lineStyle(2, 0x22d3ee, 1);
+    g.strokeCircle(0, 0, r);
+    g.lineStyle(1, 0x8b5cf6, 0.9);
+    g.strokeCircle(0, 0, r * 0.72);
   },
   backMark: '🍺',
   unoFace(g, card, w, h) {

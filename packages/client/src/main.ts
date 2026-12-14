@@ -1,3 +1,4 @@
+import { playSfx } from './sfx.ts';
 import {
   AVATAR_COUNT,
   EMOTE_COOLDOWN_MS,
@@ -256,7 +257,10 @@ async function createHall(): Promise<void> {
   render();
   const res = await api.hallCreate(state.nickname, state.look);
   state.busy = false;
-  if (res.ok) enterHall(res);
+  if (res.ok) {
+    enterHall(res);
+    playSfx('hallEnter');
+  }
   else setError(res.message);
   render();
 }
@@ -274,7 +278,10 @@ async function joinHall(): Promise<void> {
   render();
   const res = await api.hallJoin(code, state.nickname, state.look);
   state.busy = false;
-  if (res.ok) enterHall(res);
+  if (res.ok) {
+    enterHall(res);
+    playSfx('hallEnter');
+  }
   else setError(res.message);
   render();
 }
@@ -458,31 +465,47 @@ function hallScreen(hall: HallView): HTMLElement {
   };
   return h(
     'main',
-    { class: 'screen hub-screen' },
-    brand(HUB_NAME, 'Sente numa mesa e bora jogar.'),
-    banner(),
-    h(
-      'section',
-      { class: 'hall-bar' },
-      h('button', { type: 'button', class: 'secondary leave-hall', disabled: state.busy, onClick: () => void leaveHall() }, '🚪 Sair do salão'),
-      h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
-      h('span', { class: 'muted small' }, `${hall.members.length}/${hall.maxMembers} no salão`),
-      h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : 'Copiar link do salão'),
-    ),
-    wrap,
-    // Botões das mesas: sempre presentes para teclado/leitor de tela (visíveis só se o desenho não carregar).
-    h(
-      'nav',
-      { class: hub.unavailable ? 'table-buttons' : 'sr-only', 'aria-label': 'Mesas do salão' },
-      ...[1, 2, 3, 4, 5].map((id) => h('button', { type: 'button', class: 'secondary', onClick: pick(id) }, `Mesa ${id}`)),
-    ),
-    emotePanelFor(hall.members.map((m) => m.id), meId ?? '', (id) => hall.members.find((m) => m.id === id)?.nickname ?? '?', hallEmoteCtx()),
-    state.room && tablePanel(hall, state.room),
+    { class: 'screen hub-screen fit-screen' },
     h(
       'div',
-      { class: 'hall-actions' },
-      h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
-      h('button', { type: 'button', class: 'secondary', title: 'Trocar entre o bar clássico e o neon', onClick: () => { toggleTheme(); render(); } }, themeLabel()),
+      { class: 'fit-head' },
+      brand(HUB_NAME, 'Sente numa mesa e bora jogar.'),
+      h(
+        'section',
+        { class: 'hall-bar' },
+        h('button', { type: 'button', class: 'secondary leave-hall', disabled: state.busy, onClick: () => void leaveHall() }, '🚪 Sair do salão'),
+        h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
+        h('span', { class: 'muted small' }, `${hall.members.length}/${hall.maxMembers} no salão`),
+        h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : 'Copiar link do salão'),
+      ),
+    ),
+    banner(),
+    h(
+      'div',
+      { class: 'fit-body' },
+      h(
+        'div',
+        { class: 'fit-main' },
+        wrap,
+        // Botões das mesas: sempre presentes para teclado/leitor de tela (visíveis só se o desenho não carregar).
+        h(
+          'nav',
+          { class: hub.unavailable ? 'table-buttons' : 'sr-only', 'aria-label': 'Mesas do salão' },
+          ...[1, 2, 3, 4, 5].map((id) => h('button', { type: 'button', class: 'secondary', onClick: pick(id) }, `Mesa ${id}`)),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'fit-side' },
+        emotePanelFor(hall.members.map((m) => m.id), meId ?? '', (id) => hall.members.find((m) => m.id === id)?.nickname ?? '?', hallEmoteCtx()),
+        state.room && tablePanel(hall, state.room),
+        h(
+          'div',
+          { class: 'hall-actions' },
+          h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
+          h('button', { type: 'button', class: 'secondary', title: 'Trocar entre o bar clássico e o neon', onClick: () => { toggleTheme(); render(); } }, themeLabel()),
+        ),
+      ),
     ),
     state.pickTable !== null && tableModal(hall, state.pickTable),
     state.showLook && lookModal(),
@@ -625,7 +648,7 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
     'section',
     { class: 'card table-panel' },
     h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`),
-    h('p', { class: 'muted small' }, 'Quem estiver no salão pode sentar nesta mesa tocando nela.'),
+    h('p', { class: 'muted small tip' }, 'Quem estiver no salão pode sentar nesta mesa tocando nela.'),
     h('h3', {}, 'Jogadores ', h('span', { class: 'count' }, `${count}/${room.maxPlayers}`)),
     h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
     h(
@@ -998,11 +1021,11 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
 
   return h(
     'main',
-    { class: 'screen' },
+    { class: 'screen fit-screen' },
     brand(),
     h(
       'section',
-      { class: 'card' },
+      { class: 'card fit-card' },
       h(
         'div',
         { class: 'table-bar' },
@@ -1021,6 +1044,13 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
           table.sound.muted ? '🔇 Som desligado' : '🔊 Som ligado',
         ),
       ),
+      h(
+        'div',
+        { class: 'fit-body' },
+        h('div', { class: 'fit-main' }, tableWrap, playing && emotePanelFor(game.players.map((p) => p.id), game.you, nameOf, emoteCtx()), ...offlineRows),
+        h(
+          'div',
+          { class: 'fit-side' },
       banner(),
       h('h2', { class: `status${myTurn && !game.frozen ? ' mine' : ''}` }, status),
 
@@ -1073,16 +1103,12 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
         ),
       ),
 
-      tableWrap,
-      playing && emotePanelFor(game.players.map((p) => p.id), game.you, nameOf, emoteCtx()),
-      ...offlineRows,
-
       !playing && resultsPanel(room, game, nameOf),
 
       (playing || game.hand.length > 0) && h('p', { class: 'label' }, `Sua mão (${game.hand.length})`),
       h(
         'div',
-        { class: 'hand' },
+        { class: `hand${game.hand.length > 12 ? ' many' : ''}` },
         ...sortedHand(game.hand).map((card) => {
           const index = state.selection.ids.indexOf(card.id);
           const selected = index >= 0;
@@ -1136,6 +1162,8 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
         'button',
         { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() },
         'Levantar da mesa',
+      ),
+        ),
       ),
     ),
   );
