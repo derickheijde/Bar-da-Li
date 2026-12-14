@@ -262,4 +262,4 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 
 ## v15.1: passar a vez só depois de comprar (substitui o item 19 no que conflitar)
 - Passar a vez sem pilha pendente **só é permitido depois de comprar** a carta do turno (tendo ou não carta jogável). Quem tem a carta certa mas quer guardá-la compra primeiro. Sem carta no monte, a compra vale (compra o que existir) e libera o passe.
-- A cor ativa deixou de aparecer num selo no canto da mesa: ela já está no contorno da carta do topo. O canto mostra só o sentido (↻/↺).
+- A cor ativa deixou de aparecer num selo no canto da mesa: ela já está no contorno da carta do topo. O selo do canto (cor e sentido) foi removido por completo.
