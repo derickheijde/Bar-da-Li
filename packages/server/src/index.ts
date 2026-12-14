@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Server } from 'socket.io';
-import { isGameId, parseVoiceSignal } from '@boteco/shared';
+import { HARDCORE_OFFER_MS, UNO_WINDOW_MS, isGameId, parseVoiceSignal } from '@boteco/shared';
 import type { Socket } from 'socket.io';
 import type {
   Ack,
@@ -18,6 +18,7 @@ import type {
   MediaState,
   PresAction,
   ServerToClientEvents,
+  StealKind,
 } from '@boteco/shared';
 import {
   applyAction,
@@ -25,6 +26,8 @@ import {
   closeUnoWindow,
   createGame,
   createPresidente,
+  expireGiveBack,
+  expireOffer,
   getPlayerView,
   getPresView,
   removePlayer,
@@ -59,6 +62,9 @@ const media = new MediaManager({ fetchTitle: youtubeTitle });
 const lastWinners = new Map<string, string>();
 /** Relógio das janelas de UNO (3 s): só o servidor mede o tempo. */
 const unoClock = new UnoClock();
+/** Modo Hardcore: prazo para responder/escolher numa oferta de passar carta (5 s) e para devolver a carta recebida (3 s). */
+const hcOfferClock = new UnoClock({ durationMs: HARDCORE_OFFER_MS });
+const hcBackClock = new UnoClock({ durationMs: UNO_WINDOW_MS });
 
 // ------------------------------------------------------------------ HTTP estático
 
@@ -199,6 +205,7 @@ function sendGameTo(socketId: string | null, room: RoomRecord, game: GameState, 
   if (!socketId) return;
   const view = getPlayerView(game, playerId, {
     unoMsLeft: (windowId) => unoClock.msLeft(room.code, windowId),
+    hcMsLeft: (id) => hcOfferClock.msLeft(room.code, id) || hcBackClock.msLeft(room.code, id),
   });
   if (view) io.to(socketId).emit('game:state', view);
 }
@@ -223,8 +230,24 @@ function settle(room: RoomRecord): void {
   if (game.phase === 'finished') {
     rooms.markFinished(room);
     unoClock.clearRoom(room.code);
+    hcOfferClock.clearRoom(room.code);
+    hcBackClock.clearRoom(room.code);
     if (game.winnerId) lastWinners.set(room.code, game.winnerId);
   } else {
+    hcOfferClock.sync(room.code, game.hc?.offer ? [game.hc.offer.id] : [], (id) => {
+      const live = games.get(room.code);
+      const liveRoom = rooms.get(room.code);
+      if (!live || !liveRoom) return;
+      expireOffer(live, id);
+      settle(liveRoom);
+    });
+    hcBackClock.sync(room.code, game.hc?.giveBack ? [game.hc.giveBack.id] : [], (id) => {
+      const live = games.get(room.code);
+      const liveRoom = rooms.get(room.code);
+      if (!live || !liveRoom) return;
+      expireGiveBack(live, id);
+      settle(liveRoom);
+    });
     unoClock.sync(
       room.code,
       game.unoWindows.map((w) => w.id),
@@ -280,6 +303,8 @@ function dropGame(code: string, forgetWinner = true): void {
   presGames.delete(code);
   if (forgetWinner) lastWinners.delete(code);
   unoClock.clearRoom(code);
+  hcOfferClock.clearRoom(code);
+  hcBackClock.clearRoom(code);
 }
 
 function failure(code: ErrorCode, message: string): Extract<Ack, { ok: false }> {
@@ -739,7 +764,7 @@ io.on('connection', (socket: GameSocket) => {
       if (room.gameId === 'presidente') {
         presGames.set(room.code, createPresidente(seated, { firstPlayerId }));
       } else {
-        games.set(room.code, createGame(seated, { firstPlayerId }));
+        games.set(room.code, createGame(seated, { firstPlayerId, mode: room.gameId === 'uno' ? room.mode : 'standard' }));
       }
       reply(ack, { ok: true });
       broadcast(room);
@@ -829,6 +854,73 @@ io.on('connection', (socket: GameSocket) => {
     'game:uno',
     guard((payload: { actionId: string }, ack: unknown) => {
       runGame(ack, { type: 'uno', actionId: payload?.actionId });
+    }),
+  );
+
+  socket.on(
+    'room:mode',
+    guard((payload: { mode?: unknown }, ack: unknown) => {
+      const token = tokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const res = rooms.setMode(token, payload?.mode);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      broadcast(res.value.room);
+    }),
+  );
+
+  /** Modo Hardcore: roubos e denúncias. A denúncia ainda vale na tela de vitória. */
+  socket.on(
+    'game:hc',
+    guard((payload: Record<string, unknown>, ack: unknown) => {
+      const token = tokenOf(socket);
+      const entry = token ? rooms.getByToken(token) : undefined;
+      if (!entry) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const { room, player } = entry;
+      const game = games.get(room.code);
+      const kind = payload?.kind;
+      const lateOk = kind === 'accuse' && room.status === 'finished';
+      if (!game || (room.status !== 'playing' && !lateOk)) {
+        return reply(ack, failure('WRONG_STATE', 'Não há partida em andamento.'));
+      }
+      const actionId = payload?.actionId as string;
+      let action: GameAction | null = null;
+      switch (kind) {
+        case 'steal_arm':
+        case 'steal_disarm':
+        case 'offer_cancel':
+        case 'give_back':
+          action = { type: kind, actionId };
+          break;
+        case 'steal_play':
+          action = { type: 'steal_play', actionId, cardIds: payload.cardIds as string[], chosenColors: payload.chosenColors as Color[] | undefined };
+          break;
+        case 'hide':
+          action = { type: 'hide', actionId, cardIds: payload.cardIds as string[] };
+          break;
+        case 'offer':
+          action = { type: 'offer', actionId, toId: payload.toId as string };
+          break;
+        case 'offer_answer':
+          action = { type: 'offer_answer', actionId, accept: payload.accept === true };
+          break;
+        case 'offer_send':
+          action = { type: 'offer_send', actionId, cardId: payload.cardId as string };
+          break;
+        case 'accuse':
+          action = { type: 'accuse', actionId, targetId: payload.targetId as string, claim: payload.claim as StealKind };
+          break;
+        default:
+          return reply(ack, failure('INVALID_INPUT', 'Ação desconhecida.'));
+      }
+      const res = applyAction(game, player.id, action);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      if (res.events.some((e) => e.type === 'resumed')) {
+        rooms.markResumed(room);
+        broadcast(room);
+      }
+      reply(ack, { ok: true });
+      settle(room);
     }),
   );
 

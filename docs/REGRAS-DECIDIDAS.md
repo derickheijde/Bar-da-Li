@@ -246,3 +246,13 @@ Nenhuma regra de UNO nem de Presidente mudou: cada mesa com jogo é uma sala de 
 - **Sem rolagem:** salão, UNO e Presidente usam `.fit-screen` (cabeçalho compacto + `.fit-body` com `.fit-main` = desenho e `.fit-side` = informações). Em tela larga o desenho é dimensionado pela ALTURA da janela e as informações ficam numa coluna à direita; a faixa de baixo (≈100 px) é reservada para voz, BarTube e privacidade, então nada fica por cima de nada. Em celular em pé tudo empilha em tamanho compacto. Verificado em 1600×781, 1366×650, 1000×700, 1920×940 e 390×844. Tela nova que deva caber sem rolar: reutilizar essas classes.
 - **Sons** (`sfx.ts`, sintetizados, respeitam "Som desligado"): sininho ao criar/entrar num salão; dois blips subindo ao entrar na voz, descendo ao sair; toquinhos mais baixos quando outra pessoa entra/sai da chamada.
 - **Verso neon** das cartas: mesas gráficas (`cardsArt.ts`) e cartas em HTML (`.card-face.back`).
+
+## UNO — Regras do Bar: modo Hardcore
+
+Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO normal, mais:
+
+- **ROUBAR** (botão sempre visível): vale para uma ação. Faz o boneco fazer um despiste aleatório (pensar, coçar a cabeça, olhar para os lados, ou nada), sem aviso a ninguém.
+- Com ROUBAR ligado: (a) jogar carta(s) fora da regra, em qualquer ordem, na sua vez (efeitos valem normalmente; não vale com compra +2/+4 pendente); (b) esconder carta(s) na bunda a qualquer momento (ficam num "estoque" até o fim; não contam para vencer, vence quem zerar a mão); (c) passar carta: o outro aceita ou denuncia (denunciar = quem ofereceu compra 2), quem oferece escolhe a carta, e o receptor tem 3 s para devolver.
+- **Denunciar roubo** (sempre, inclusive na tela de vitória): informa quem e o tipo (carta errada / escondeu na bunda / passou-recebeu carta). Certo: o acusado compra 2 e a carta volta à mão do ladrão (sem perder a vez). Errado: quem acusou compra 2. Prazo: até o início da próxima vez do ladrão; depois disso o roubo conta como sucesso. Denúncia certa na tela de vitória reabre a partida.
+- Na tela final: lista de roubos bem-sucedidos por jogador.
+- Decisões minhas: ofertas de passar carta expiram em 5 s sem penalidade; ROUBAR desliga após cada ação.
