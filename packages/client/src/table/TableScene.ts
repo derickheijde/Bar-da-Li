@@ -4,6 +4,7 @@ import type { Card, EmotePayload, GameView } from '@boteco/shared';
 import { COLOR_LABELS, DEFAULT_LOOK } from '@boteco/shared';
 import { drawCharacter, poseCtxFor, toLocal } from '../art/character.ts';
 import { GraphicsPainter, PhaserPainter } from '../art/phaserPainter.ts';
+import { STEAL_LABELS } from '@boteco/shared';
 import { POSE_MS, poseAt, poseForEmote } from '../art/pose.ts';
 import type { PoseKind } from '../art/pose.ts';
 import type { Reaction } from './reactions.ts';
@@ -483,6 +484,18 @@ class TableScene extends Phaser.Scene {
       case 'uno_called':
         this.balloon(cue.playerId, seats, names, 'UNO!', '', true);
         break;
+      case 'fidget':
+        // Despiste do ROUBAR (ou esconder carta): só o movimento do boneco, sem aviso nenhum.
+        if (cue.kind === 'think') this.startMove(cue.playerId, 'think', 1700);
+        else if (cue.kind === 'scratch' || cue.kind === 'look' || cue.kind === 'hide') this.startMove(cue.playerId, cue.kind);
+        break;
+      case 'accusation': {
+        const claim = STEAL_LABELS[cue.claim];
+        this.balloon(cue.accuserId, seats, names, `denunciou ${names.get(cue.targetId) ?? ''}: ${claim}!`, '', true);
+        this.startMove(cue.accuserId, cue.correct ? 'smug' : 'cry');
+        this.startMove(cue.targetId, cue.correct ? 'cry' : 'smug');
+        break;
+      }
       default:
         break;
     }

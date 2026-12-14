@@ -1,10 +1,13 @@
-import type { GameView } from '@boteco/shared';
+import type { GameView, HardcoreView } from '@boteco/shared';
+import { hardcoreReport } from './hardcore.ts';
 import { currentPlayer, isFrozen, playableCards, topCard } from './game.ts';
 import type { GameState } from './game.ts';
 
 export interface ViewOptions {
   /** Tempo restante (ms) de uma janela de UNO. O relógio é do servidor; o motor não tem. */
   unoMsLeft?: (windowId: number) => number;
+  /** Tempo restante (ms) de uma oferta de passar carta ou da janela de devolver (modo Hardcore). */
+  hcMsLeft?: (id: number) => number;
 }
 
 /**
@@ -50,5 +53,26 @@ export function getPlayerView(
     frozen,
     winnerId: state.winnerId,
     turn: state.turn,
+    mode: state.mode,
+    hc: hardcoreViewOf(state, me.id, options),
+  };
+}
+
+/** O que o modo Hardcore mostra a UM jogador: o que é dele (esconderijo, ofertas) e o que é público. */
+function hardcoreViewOf(state: GameState, playerId: string, options: ViewOptions): HardcoreView | null {
+  const hc = state.hc;
+  if (!hc) return null;
+  const left = (id: number): number => options.hcMsLeft?.(id) ?? 0;
+  const o = hc.offer;
+  const g = hc.giveBack;
+  return {
+    armed: hc.armed.includes(playerId),
+    stash: [...(hc.stash[playerId] ?? [])],
+    incomingOffer: o && o.toId === playerId && o.stage === 'asking' ? { fromId: o.thiefId, msLeft: left(o.id) } : null,
+    outgoingOffer: o && o.thiefId === playerId ? { toId: o.toId, stage: o.stage, msLeft: left(o.id) } : null,
+    giveBack: g && g.toId === playerId ? { fromId: g.fromId, card: g.card, msLeft: left(g.id) } : null,
+    lastFidget: hc.lastFidget ? { ...hc.lastFidget } : null,
+    lastAccusation: hc.lastAccusation ? { ...hc.lastAccusation } : null,
+    report: state.phase === 'finished' ? hardcoreReport(state) : null,
   };
 }

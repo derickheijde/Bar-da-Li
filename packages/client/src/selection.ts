@@ -58,6 +58,13 @@ export function previewSelection(view: GameView, sel: SelectionState): Selection
 
   const evaluation: PlayEvaluation = evaluatePlay(contextFromView(view), cards, colors);
   if (evaluation.ok) return { ...base, canConfirm: true, message: null };
+  if (view.hc?.armed && view.pending === null) {
+    // ROUBAR ativo: qualquer carta, na ordem que quiser (só falta a cor dos coringas).
+    if (missingColorIds.length > 0) {
+      return { ...base, canConfirm: false, message: cards.length > 1 ? 'Escolha a cor de cada carta coringa.' : 'Escolha uma cor para o coringa.' };
+    }
+    return { ...base, canConfirm: true, message: '🕵️ Jogada fora da regra: se alguém perceber e denunciar, você paga.' };
+  }
   if (evaluation.code === 'COLOR_REQUIRED') {
     return {
       ...base,
@@ -94,7 +101,7 @@ export function setCardColor(sel: SelectionState, cardId: string, color: Color):
 
 /** Descarta o que já não existe na mão (jogada feita, cartas compradas…). */
 export function pruneSelection(sel: SelectionState, view: GameView): SelectionState {
-  if (!isMyTurn(view) || view.frozen) return emptySelection();
+  if ((!isMyTurn(view) || view.frozen) && !view.hc?.armed) return emptySelection();
   const inHand = new Set(view.hand.map((c) => c.id));
   const ids = sel.ids.filter((id) => inHand.has(id));
   if (ids.length === sel.ids.length) return sel;

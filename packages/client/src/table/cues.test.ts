@@ -14,7 +14,7 @@ function view(over: Partial<GameView> = {}): GameView {
     currentPlayerId: 'a', direction: 1, topCard: top, activeColor: 'red',
     drawPileCount: 50, discardCount: 1, hand: [], playableCardIds: [], canDraw: false, canPass: false,
     hasDrawn: false, discardHistory: [top], lastPlay: null, lastReport: null, pending: null, unoWindows: [], frozen: false,
-    winnerId: null, turn: 1, ...over,
+    winnerId: null, turn: 1, mode: 'standard', hc: null, ...over,
   };
 }
 
@@ -68,5 +68,16 @@ describe('sinais da mesa (diff de visões)', () => {
     assert.ok(diffViews(prev, view({ direction: -1 })).some((c) => c.type === 'direction'));
     assert.ok(diffViews(view({ drawPileCount: 0, discardCount: 40 }), view({ drawPileCount: 38, discardCount: 1 })).some((c) => c.type === 'reshuffle'));
     assert.ok(diffViews(prev, view({ phase: 'finished', winnerId: 'b' })).some((c) => c.type === 'finished' && c.winnerId === 'b'));
+  });
+
+  it('hardcore: despiste e denúncia viram sinais; carta passada não vira "compra"', () => {
+    const hc = (over: object) => ({ armed: false, stash: [], incomingOffer: null, outgoingOffer: null, giveBack: null, lastFidget: null, lastAccusation: null, report: null, ...over }) as GameView['hc'];
+    const prev = view({ mode: 'hardcore', hc: hc({}) });
+    const f = diffViews(prev, view({ mode: 'hardcore', hc: hc({ lastFidget: { playerId: 'b', kind: 'scratch', seq: 1 } }) }));
+    assert.deepEqual(f.find((c) => c.type === 'fidget'), { type: 'fidget', playerId: 'b', kind: 'scratch' });
+    const a = diffViews(prev, view({ mode: 'hardcore', hc: hc({ lastAccusation: { accuserId: 'a', targetId: 'b', claim: 'hide', correct: true, seq: 1 } }) }));
+    assert.ok(a.some((c) => c.type === 'accusation' && c.correct && c.targetId === 'b'));
+    const passed = diffViews(prev, view({ mode: 'hardcore', hc: hc({}), players: [{ id: 'a', handCount: 6 }, { id: 'b', handCount: 4 }, { id: 'c', handCount: 5 }] }));
+    assert.ok(!passed.some((c) => c.type === 'draw'));
   });
 });

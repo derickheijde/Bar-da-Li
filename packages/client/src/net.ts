@@ -7,6 +7,7 @@ import type {
   Color,
   Appearance,
   GameId,
+  GameMode,
   HallJoinedPayload,
   HallSession,
   JoinedPayload,
@@ -53,6 +54,9 @@ export const api = {
   uno: () => request(() => t().emitWithAck('game:uno', { actionId: newActionId() })),
   report: (targetId: string) =>
     request(() => t().emitWithAck('game:report', { actionId: newActionId(), targetId })),
+  hc: (payload: Parameters<ClientToServerEvents['game:hc']>[0] extends infer P ? (P extends { actionId: string } ? Omit<P, 'actionId'> : never) : never) =>
+    request(() => t().emitWithAck('game:hc', { ...payload, actionId: newActionId() } as Parameters<ClientToServerEvents['game:hc']>[0])),
+  setMode: (mode: GameMode) => request(() => t().emitWithAck('room:mode', { mode })),
   presPlay: (cardIds: string[]) =>
     request(() => t().emitWithAck('pres:play', { actionId: newActionId(), cardIds })),
   presPass: () => request(() => t().emitWithAck('pres:pass', { actionId: newActionId() })),

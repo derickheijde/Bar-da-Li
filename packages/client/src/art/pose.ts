@@ -23,7 +23,11 @@ export type PoseKind =
   | 'cry'
   | 'pump'
   | 'drink'
-  | 'point';
+  | 'point'
+  // modo Hardcore: despiste (coçar a cabeça, olhar para os lados) e esconder carta (discreto)
+  | 'scratch'
+  | 'look'
+  | 'hide';
 
 /** Provocação em emoji → animação do personagem. */
 export const EMOTE_POSE: Record<string, PoseKind> = {
@@ -93,6 +97,9 @@ export const POSE_MS: Record<PoseKind, number | null> = {
   pump: 1600,
   drink: 2600,
   point: 1600,
+  scratch: 1700,
+  look: 1900,
+  hide: 700,
 };
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -275,6 +282,34 @@ export function poseAt(kind: PoseKind, elapsed: number, clock: number, ctx: Pose
       base.r = { a: (aim.a / len) * reach, b: 14 + (aim.b / len) * reach, s: mix(1, 1.15, k) };
       base.torso += 1.5 * k;
       base.tilt = (aim.b / len) * 0.12 * k;
+      return base;
+    }
+
+    case 'scratch': {
+      // Coça a cabeça: a mão sobe até a cabeça e esfrega de um lado para o outro.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      base.r = { a: mix(base.r.a, 9, Math.min(1, k * 1.5)), b: mix(base.r.b, 5, Math.min(1, k * 1.5)) + Math.sin(e / 70) * 3 * k, s: mix(1, 1.2, k) };
+      base.tilt = 0.12 * k;
+      base.headB = 1 * k;
+      return base;
+    }
+
+    case 'look': {
+      // Olha para um lado, depois para o outro (disfarçando).
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      const sway = Math.sin(e / 230);
+      base.headB = sway * 3.2 * k;
+      base.tilt = sway * 0.3 * k;
+      base.torso += Math.abs(sway) * 0.6 * k;
+      return base;
+    }
+
+    case 'hide': {
+      // Discreto: a mão direita desce rapidinho para o lado/atrás da cadeira e volta.
+      const k = Math.sin(Math.PI * clamp01(e / (dur as number)));
+      base.r = { a: mix(base.r.a, -4, k), b: mix(base.r.b, ctx.spread + 12, k), s: mix(1, 0.9, k) };
+      base.torso += -1.2 * k;
+      base.tilt = 0.05 * k;
       return base;
     }
 

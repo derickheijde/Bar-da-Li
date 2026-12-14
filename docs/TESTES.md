@@ -111,3 +111,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 1. Em janelas de tamanhos diferentes, o salão, a mesa (lobby) e o jogo não precisam de rolagem; nada cobre nada.
 2. Criar/entrar num salão toca o sininho; entrar na voz e sair tocam sons diferentes; outra pessoa entrando/saindo toca um toque baixinho.
 3. Visual Neon: o monte e as cartas viradas têm verso neon.
+
+## Hardcore
+- Motor: `engine/src/hardcore.test.ts` (18 testes). Cliente: seleção com ROUBAR, sinais (cues). Interface real: `run13` (fluxo ROUBAR, esconder, denunciar, passar e devolver).

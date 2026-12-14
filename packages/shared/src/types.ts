@@ -62,6 +62,7 @@ export type ErrorCode =
   | 'INVALID_REPORT'
   | 'NOTHING_TO_ANNOUNCE'
   | 'UNO_WINDOW'
+  | 'INVALID_STEAL'
   | 'NOT_REMOVABLE'
   | 'INVALID_LOOK'
   | 'INVALID_EMOTE'
@@ -98,6 +99,8 @@ export interface RoomView {
   maxPlayers: number;
   /** Quantidade de baralhos que a partida usaria com os jogadores atuais. */
   deckCount: 1 | 2;
+  /** Modo do UNO (o anfitrião escolhe no lobby). Sempre 'standard' em outros jogos. */
+  mode: GameMode;
 }
 
 /** Identidade de sessão do jogador. O token é secreto e fica só no navegador dele. */
@@ -116,7 +119,7 @@ export type Ack<T extends object = object> =
   | ({ ok: true } & T)
   | { ok: false; code: ErrorCode; message: string };
 
-import type { Color, GameView } from './game.ts';
+import type { Color, GameMode, GameView, StealKind } from './game.ts';
 import type { PresView } from './presidente.ts';
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
@@ -184,6 +187,20 @@ export interface ClientToServerEvents {
   'room:resume': (payload: { token: string }, ack: (res: Ack<JoinedPayload>) => void) => void;
   'room:leave': (ack: (res: Ack) => void) => void;
   'room:start': (ack: (res: Ack) => void) => void;
+  /** Modo Hardcore do UNO: todas as ações de roubo e denúncia (o servidor valida tudo). */
+  'game:hc': (
+    payload:
+      | { actionId: string; kind: 'steal_arm' | 'steal_disarm' | 'offer_cancel' | 'give_back' }
+      | { actionId: string; kind: 'steal_play'; cardIds: string[]; chosenColors?: Color[] }
+      | { actionId: string; kind: 'hide'; cardIds: string[] }
+      | { actionId: string; kind: 'offer'; toId: string }
+      | { actionId: string; kind: 'offer_answer'; accept: boolean }
+      | { actionId: string; kind: 'offer_send'; cardId: string }
+      | { actionId: string; kind: 'accuse'; targetId: string; claim: StealKind },
+    ack: (res: Ack) => void,
+  ) => void;
+  /** O anfitrião escolhe o modo do UNO no lobby. */
+  'room:mode': (payload: { mode: GameMode }, ack: (res: Ack) => void) => void;
   /** Depois do fim da partida, o anfitrião volta todos para o lobby (jogar novamente). */
   'room:lobby': (ack: (res: Ack) => void) => void;
   /** O anfitrião remove da partida um jogador desconectado há mais de 60 s. */

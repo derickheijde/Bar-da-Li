@@ -1,4 +1,4 @@
-import type { Card, GameView } from '@boteco/shared';
+import type { Card, FidgetKind, GameView, StealKind } from '@boteco/shared';
 
 /**
  * Compara duas visões consecutivas e diz O QUE aconteceu (para animação e som).
@@ -14,7 +14,10 @@ export type TableCue =
   | { type: 'uno_window'; playerId: string }
   | { type: 'uno_called'; playerId: string }
   | { type: 'reshuffle' }
-  | { type: 'finished'; winnerId: string | null };
+  | { type: 'finished'; winnerId: string | null }
+  // modo Hardcore
+  | { type: 'fidget'; playerId: string; kind: FidgetKind }
+  | { type: 'accusation'; accuserId: string; targetId: string; claim: StealKind; correct: boolean };
 
 /** Abaixo disto, uma janela que sumiu foi por prazo, não por alguém apertar UNO. */
 const EXPIRY_MARGIN_MS = 400;
@@ -38,7 +41,9 @@ export function diffViews(prev: GameView | null, next: GameView): TableCue[] {
     const before = prev.players.find((x) => x.id === p.id)?.handCount;
     if (before === undefined) continue;
     const gained = p.handCount - before;
-    if (gained > 0) {
+    // Hardcore: carta que chegou sem sair do monte (passada por outro jogador, devolvida...) não é compra.
+    const quiet = next.mode === 'hardcore' && next.drawPileCount >= prev.drawPileCount;
+    if (gained > 0 && !quiet) {
       // Ganhou cartas sem ter jogado: compra (1 = voluntária; 2+ = penalidade ou pilha).
       cues.push({ type: 'draw', playerId: p.id, count: gained, penalty: gained > 1 });
     }
@@ -52,6 +57,13 @@ export function diffViews(prev: GameView | null, next: GameView): TableCue[] {
     next.drawPileCount === prev.drawPileCount
   ) {
     cues.push({ type: 'pass', playerId: prev.currentPlayerId });
+  }
+
+  const fid = next.hc?.lastFidget;
+  if (fid && fid.seq !== prev.hc?.lastFidget?.seq) cues.push({ type: 'fidget', playerId: fid.playerId, kind: fid.kind });
+  const acc = next.hc?.lastAccusation;
+  if (acc && acc.seq !== prev.hc?.lastAccusation?.seq) {
+    cues.push({ type: 'accusation', accuserId: acc.accuserId, targetId: acc.targetId, claim: acc.claim, correct: acc.correct });
   }
 
   if (next.direction !== prev.direction) cues.push({ type: 'direction', direction: next.direction });

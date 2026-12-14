@@ -23,6 +23,8 @@ function view(over: Partial<GameView> & { hand: Card[] }): GameView {
   return {
     you: 'me',
     phase: 'playing',
+    mode: 'standard',
+    hc: null,
     players: [
       { id: 'me', handCount: over.hand.length },
       { id: 'other', handCount: 5 },
@@ -206,5 +208,36 @@ describe('limpeza da seleção quando o estado muda', () => {
     const c = num('red', 1);
     const s = select(c.id);
     assert.equal(pruneSelection(s, view({ hand: [c] })), s);
+  });
+});
+
+describe('modo Hardcore: ROUBAR ligado', () => {
+  const hc = (armed: boolean) => ({ armed, stash: [], incomingOffer: null, outgoingOffer: null, giveBack: null, lastFidget: null, lastAccusation: null, report: null }) as GameView['hc'];
+
+  it('aceita jogada fora da regra e avisa; sem ROUBAR continua recusando', () => {
+    const wrong = [num('blue', 3), num('green', 9)];
+    const sel = { ids: wrong.map((c) => c.id), colors: {} };
+    const off = previewSelection(view({ hand: wrong, mode: 'hardcore', hc: hc(false) }), sel);
+    assert.equal(off.canConfirm, false);
+    const on = previewSelection(view({ hand: wrong, mode: 'hardcore', hc: hc(true) }), sel);
+    assert.equal(on.canConfirm, true);
+    assert.ok(on.message?.startsWith('🕵️'));
+  });
+
+  it('coringa ainda exige cor; com compra pendente não vale roubar jogada', () => {
+    const w = mk('wild', null);
+    const sel = { ids: [w.id], colors: {} };
+    assert.equal(previewSelection(view({ hand: [w], mode: 'hardcore', hc: hc(true) }), sel).canConfirm, false);
+    assert.equal(previewSelection(view({ hand: [w], mode: 'hardcore', hc: hc(true) }), { ids: [w.id], colors: { [w.id]: 'blue' } }).canConfirm, true);
+    const b = num('blue', 3);
+    const pend = previewSelection(view({ hand: [b], mode: 'hardcore', hc: hc(true), pending: { total: 2, kind: 'draw2' } as GameView['pending'] }), { ids: [b.id], colors: {} });
+    assert.equal(pend.canConfirm, false);
+  });
+
+  it('a seleção sobrevive fora da vez enquanto armado (para esconder)', () => {
+    const c = num('blue', 3);
+    const sel = { ids: [c.id], colors: {} };
+    assert.deepEqual(pruneSelection(sel, view({ hand: [c], currentPlayerId: 'other', mode: 'hardcore', hc: hc(true) })).ids, [c.id]);
+    assert.deepEqual(pruneSelection(sel, view({ hand: [c], currentPlayerId: 'other' })).ids, []);
   });
 });

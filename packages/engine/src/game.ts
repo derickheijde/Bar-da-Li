@@ -3,10 +3,15 @@ import type {
   Card,
   Color,
   ErrorCode,
+  FidgetKind,
   GameAction,
+  GameMode,
   GamePhase,
   PlayContext,
+  StealKind,
 } from '@boteco/shared';
+import { applyHardcoreAction, newHardcore, onTurnBegan, removeFromHardcore, stashedCount } from './hardcore.ts';
+import type { HcState } from './hardcore.ts';
 import { buildDecks, secureRng, shuffle } from './cards.ts';
 import type { Rng } from './cards.ts';
 
@@ -72,12 +77,20 @@ export interface GameState {
   totalCards: number;
   /** ids das últimas ações aceitas, para rejeitar repetições. */
   seenActionIds: string[];
+  /** UNO normal ou Hardcore. */
+  mode: GameMode;
+  /** Estado do modo Hardcore (null no normal). */
+  hc: HcState | null;
+  /** Carta que originou a compra acumulada: as respostas válidas dependem dela (mesmo que o topo mude). */
+  pendingTop: Card | null;
 }
 
 export interface GameOptions {
   rng?: Rng;
   /** Quem começa (ex.: o vencedor da partida anterior). Sem isso (ou id inválido), sorteia. */
   firstPlayerId?: string | null;
+  /** Modo da partida (padrão: normal). */
+  mode?: GameMode;
 }
 
 /** Eventos públicos (seguros para todos os jogadores) para animações, sons e o servidor. */
@@ -95,7 +108,12 @@ export type GameEvent =
   | { type: 'uno_window_closed'; windowId: number }
   | { type: 'uno_penalty'; playerId: string; reporterId: string }
   | { type: 'finished'; winnerId: string | null }
-  | { type: 'player_removed'; playerId: string };
+  | { type: 'player_removed'; playerId: string }
+  // ---- Hardcore
+  | { type: 'fidget'; playerId: string; kind: FidgetKind }
+  | { type: 'offer_made'; toId: string }
+  | { type: 'accusation'; accuserId: string; targetId: string; claim: StealKind; correct: boolean }
+  | { type: 'resumed' };
 
 export type ActionResult =
   | { ok: true; events: GameEvent[] }
@@ -159,6 +177,9 @@ export function createGame(playerIds: readonly string[], options: GameOptions = 
     turn: 1,
     totalCards,
     seenActionIds: [],
+    mode: options.mode === 'hardcore' ? 'hardcore' : 'standard',
+    hc: options.mode === 'hardcore' ? newHardcore(playerIds) : null,
+    pendingTop: null,
   };
 }
 
@@ -174,7 +195,7 @@ export function currentPlayer(state: GameState): GamePlayer {
 
 export function contextOf(state: GameState): PlayContext {
   return {
-    top: topCard(state),
+    top: state.pending && state.pendingTop ? state.pendingTop : topCard(state),
     activeColor: state.activeColor,
     pending: state.pending !== null,
   };
@@ -198,7 +219,8 @@ export function countCards(state: GameState): number {
   return (
     state.players.reduce((sum, p) => sum + p.hand.length, 0) +
     state.drawPile.length +
-    state.discardPile.length
+    state.discardPile.length +
+    stashedCount(state)
   );
 }
 
@@ -212,7 +234,9 @@ export function applyAction(
 ): ActionResult {
   const rng = options.rng ?? secureRng;
 
-  if (state.phase !== 'playing') return err('GAME_NOT_ACTIVE', 'A partida não está em andamento.');
+  // Denúncia de roubo ainda vale na tela de vitória (se estiver certa, a partida volta).
+  const lateAccuse = state.phase === 'finished' && state.hc !== null && action?.type === 'accuse';
+  if (state.phase !== 'playing' && !lateAccuse) return err('GAME_NOT_ACTIVE', 'A partida não está em andamento.');
   if (
     !action ||
     typeof action.actionId !== 'string' ||
@@ -252,6 +276,18 @@ export function applyAction(
       }
       break;
     }
+    case 'steal_arm':
+    case 'steal_disarm':
+    case 'steal_play':
+    case 'hide':
+    case 'offer':
+    case 'offer_cancel':
+    case 'offer_answer':
+    case 'offer_send':
+    case 'give_back':
+    case 'accuse':
+      result = applyHardcoreAction(state, playerId, action, rng);
+      break;
     default:
       return err('INVALID_INPUT', 'Ação desconhecida.');
   }
@@ -311,7 +347,7 @@ function doReport(state: GameState, reporterId: string, targetId: unknown, rng: 
   return { ok: true, events };
 }
 
-function doPlay(
+export function doPlay(
   state: GameState,
   index: number,
   cardIds: unknown,
@@ -367,6 +403,7 @@ function doPlay(
     switch (effect.kind) {
       case 'skip': // o bloqueio cancela a compra; o jogador seguinte joga normalmente
         state.pending = null;
+        state.pendingTop = null;
         events.push({ type: 'penalty_cancelled' });
         moveTurn(state, 1, events);
         break;
@@ -376,6 +413,7 @@ function doPlay(
         state.pending = { total: wasPending.total, senderId: player.id };
         state.currentIndex = state.players.findIndex((p) => p.id === target);
         state.turn += 1;
+        onTurnBegan(state);
         events.push({ type: 'penalty_returned', toPlayerId: target, total: wasPending.total });
         events.push({ type: 'turn', playerId: target });
         break;
@@ -404,15 +442,26 @@ function doPlay(
     }
   }
 
+  state.pendingTop = state.pending ? cards[cards.length - 1]! : null;
   // Terminou a jogada com 0 ou 1 carta → janela de UNO: quem apertar primeiro decide.
-  if (player.hand.length <= 1 && !alreadyDeclared) {
-    const windowId = state.nextWindowId++;
-    state.unoWindows.push({ id: windowId, playerId: player.id });
-    events.push({ type: 'uno_window', windowId, playerId: player.id });
-  }
-  if (player.hand.length === 0) state.winnerQueue.push(player.id);
+  afterHandShrank(state, player.id, alreadyDeclared, events);
 
   return { ok: true, events };
+}
+
+/**
+ * A mão de `playerId` encolheu (jogou, escondeu ou passou cartas): 0 ou 1 carta abre a janela de UNO
+ * (se ele não tinha dito UNO) e 0 cartas coloca o jogador na fila de vitória.
+ */
+export function afterHandShrank(state: GameState, playerId: string, alreadyDeclared: boolean, events: GameEvent[]): void {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return;
+  if (player.hand.length <= 1 && !alreadyDeclared && !state.unoWindows.some((w) => w.playerId === playerId)) {
+    const windowId = state.nextWindowId++;
+    state.unoWindows.push({ id: windowId, playerId });
+    events.push({ type: 'uno_window', windowId, playerId });
+  }
+  if (player.hand.length === 0 && !state.winnerQueue.includes(playerId)) state.winnerQueue.push(playerId);
 }
 
 function doDraw(state: GameState, index: number, rng: Rng): ActionResult {
@@ -425,6 +474,7 @@ function doDraw(state: GameState, index: number, rng: Rng): ActionResult {
     // Compra obrigatória (pode ser escolhida mesmo tendo uma resposta): paga tudo e perde a vez.
     const total = state.pending.total;
     state.pending = null;
+    state.pendingTop = null;
     const drawn = drawCards(state, index, total, rng, events);
     events.push({ type: 'drew', playerId: player.id, count: drawn.length });
     moveTurn(state, 1, events);
@@ -456,10 +506,11 @@ export function nextIndex(state: GameState, from: number, steps = 1): number {
 }
 
 /** Avança a vez `steps` posições no sentido atual. */
-function moveTurn(state: GameState, steps: number, events: GameEvent[]): void {
+export function moveTurn(state: GameState, steps: number, events: GameEvent[]): void {
   state.currentIndex = nextIndex(state, state.currentIndex, steps);
   state.hasDrawn = false;
   state.turn += 1;
+  onTurnBegan(state);
   events.push({ type: 'turn', playerId: currentPlayer(state).id });
 }
 
@@ -467,7 +518,7 @@ function moveTurn(state: GameState, steps: number, events: GameEvent[]): void {
  * Vitória pendente (seção 14). Quem zera a mão entra na fila e só vence quando:
  * continua com zero cartas, não há denúncia de UNO aberta contra ele e não há compra acumulada.
  */
-function confirmWin(state: GameState, events: GameEvent[]): void {
+export function confirmWin(state: GameState, events: GameEvent[]): void {
   if (state.phase !== 'playing') return;
   while (state.winnerQueue.length > 0) {
     const id = state.winnerQueue[0]!;
@@ -547,7 +598,8 @@ export function removePlayer(
     state.pending.senderId = state.players[prev]!.id;
   }
 
-  state.drawPile = shuffle([...state.drawPile, ...state.players[removed]!.hand], rng);
+  const stashBack = removeFromHardcore(state, playerId);
+  state.drawPile = shuffle([...state.drawPile, ...state.players[removed]!.hand, ...stashBack], rng);
   state.players.splice(removed, 1);
   state.unoWindows = state.unoWindows.filter((w) => w.playerId !== playerId);
   state.unoDeclared = state.unoDeclared.filter((id) => id !== playerId);
@@ -569,6 +621,7 @@ export function removePlayer(
     state.currentIndex = state.direction === 1 ? removed % n : (removed - 1 + n) % n;
     state.hasDrawn = false;
     state.turn += 1;
+    onTurnBegan(state);
     events.push({ type: 'turn', playerId: currentPlayer(state).id });
   } else if (removed < state.currentIndex) {
     state.currentIndex -= 1;

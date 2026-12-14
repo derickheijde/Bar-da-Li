@@ -14,7 +14,7 @@ import {
   normalizeRoomCode,
   validateNickname,
 } from '@boteco/shared';
-import type { Appearance, EmotePayload, ErrorCode, GameId, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
+import type { Appearance, EmotePayload, ErrorCode, GameId, GameMode, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
 
 /**
  * Gerenciador de salas: lógica pura, sem Socket.IO.
@@ -50,6 +50,8 @@ export interface RoomRecord {
   lastActivity: number;
   /** Contador das provocações da sala. */
   emoteSeq: number;
+  /** Modo do UNO (o anfitrião escolhe no lobby). */
+  mode: GameMode;
 }
 
 export interface Failure {
@@ -126,6 +128,7 @@ export class RoomManager {
       createdAt: t,
       lastActivity: t,
       emoteSeq: 0,
+      mode: 'standard',
     };
     this.rooms.set(room.code, room);
     const player = this.addPlayer(room, nick.value, socketId, look);
@@ -352,6 +355,26 @@ export class RoomManager {
     return { ok: true, value: { room } };
   }
 
+  /** O anfitrião escolhe o modo do UNO (só no lobby). */
+  setMode(token: unknown, mode: unknown): Result<{ room: RoomRecord }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_ROOM', 'Você não está em nenhuma sala.');
+    const { room, player } = entry;
+    if (room.hostId !== player.id) return fail('NOT_HOST', 'Só o anfitrião escolhe o modo.');
+    if (room.status !== 'lobby') return fail('WRONG_STATE', 'O modo só muda antes de começar a partida.');
+    if (room.gameId !== 'uno') return fail('INVALID_INPUT', 'Só o UNO tem modos.');
+    if (mode !== 'standard' && mode !== 'hardcore') return fail('INVALID_INPUT', 'Modo inválido.');
+    room.mode = mode;
+    room.lastActivity = this.now();
+    return { ok: true, value: { room } };
+  }
+
+  /** Uma denúncia certa na tela de vitória (Hardcore) devolveu a partida ao jogo. */
+  markResumed(room: RoomRecord): void {
+    if (room.status === 'finished') room.status = 'playing';
+    room.lastActivity = this.now();
+  }
+
   /** O motor avisou que a partida acabou. */
   markFinished(room: RoomRecord): void {
     if (room.status === 'playing') room.status = 'finished';
@@ -414,6 +437,7 @@ export class RoomManager {
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       deckCount: deckCountFor(visible.length),
+      mode: room.gameId === 'uno' ? room.mode : 'standard',
     };
   }
 

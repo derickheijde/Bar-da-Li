@@ -9,11 +9,12 @@ import {
   NICKNAME_MAX_LENGTH,
   PRESIDENTE_NAME,
   REMOVE_AFTER_MS,
+  STEAL_LABELS,
   ROOM_CODE_LENGTH,
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Appearance, Card, Color, GameId, GameView, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
+import type { Appearance, Card, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
@@ -95,6 +96,10 @@ const state = {
   error: null as string | null,
   notice: null as string | null,
   copied: false,
+  /** Hardcore: janela aberta (escolher jogador para passar carta / denunciar roubo). */
+  hcDialog: null as null | 'pass' | 'accuse',
+  accuseTarget: null as string | null,
+  accuseClaim: null as StealKind | null,
   /** Lista com todas as cartas já jogadas (aberta ao tocar no descarte). */
   showHistory: false,
   /** Mesa do salão em que a pessoa tocou (abre a lista de jogos). */
@@ -389,12 +394,33 @@ async function confirmPlay(): Promise<void> {
   if (!state.game) return;
   const preview = previewSelection(state.game, state.selection);
   if (!preview.canConfirm) return;
-  await gameAction(() =>
-    api.play(
-      preview.cards.map((c) => c.id),
-      preview.colors.length > 0 ? preview.colors : undefined,
-    ),
-  );
+  const ids = preview.cards.map((c) => c.id);
+  const colors = preview.colors.length > 0 ? preview.colors : undefined;
+  if (state.game.hc?.armed && preview.message?.startsWith('🕵️')) {
+    await gameAction(() => api.hc({ kind: 'steal_play', cardIds: ids, chosenColors: colors }));
+    return;
+  }
+  await gameAction(() => api.play(ids, colors));
+}
+
+/** Ação do modo Hardcore (ROUBAR, esconder, passar carta, denunciar...). */
+async function hcAction(send: () => ReturnType<typeof api.draw>, clearSelection = false): Promise<void> {
+  const res = await send();
+  if (!res.ok && res.code !== 'DUPLICATE_ACTION') setError(res.message);
+  else {
+    setError(null);
+    if (clearSelection) state.selection = emptySelection();
+  }
+  render();
+}
+
+async function setRoomMode(mode: GameMode): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  const res = await api.setMode(mode);
+  state.busy = false;
+  if (!res.ok) setError(res.message);
+  render();
 }
 
 async function removeOffline(playerId: string): Promise<void> {
@@ -647,7 +673,7 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
   return h(
     'section',
     { class: 'card table-panel' },
-    h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`),
+    h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`, room.gameId === 'uno' && room.mode === 'hardcore' && h('span', { class: 'badge hc-badge' }, '🕵️ Hardcore')),
     h('p', { class: 'muted small tip' }, 'Quem estiver no salão pode sentar nesta mesa tocando nela.'),
     h('h3', {}, 'Jogadores ', h('span', { class: 'count' }, `${count}/${room.maxPlayers}`)),
     h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
@@ -662,7 +688,24 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
       ? h(
           'div',
           { class: 'actions' },
-          h('button', { type: 'button', class: 'primary wide', disabled: !canStart, onClick: () => void startGame() }, 'Iniciar partida'),
+          h(
+            'div',
+            { class: 'row start-row' },
+            h('button', { type: 'button', class: 'primary wide', disabled: !canStart, onClick: () => void startGame() }, 'Iniciar partida'),
+            room.gameId === 'uno' &&
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: `secondary hc-toggle${room.mode === 'hardcore' ? ' on' : ''}`,
+                  'aria-pressed': String(room.mode === 'hardcore'),
+                  title: 'Modo Hardcore: vale roubar! Use ROUBAR e torça para ninguém denunciar.',
+                  disabled: state.busy,
+                  onClick: () => void setRoomMode(room.mode === 'hardcore' ? 'standard' : 'hardcore'),
+                },
+                '🕵️ Hardcore',
+              ),
+          ),
           startHint && h('p', { class: 'muted small center' }, startHint),
         )
       : h('p', { class: 'muted center' }, 'Aguardando o anfitrião da mesa iniciar a partida…'),
@@ -852,6 +895,229 @@ function colorButtons(onPick: (color: Color) => void, chosen?: Color, small = fa
   );
 }
 
+
+// ---------------------------------------------------------------- modo Hardcore
+
+const claimOptions: StealKind[] = ['wrong_card', 'hide', 'pass'];
+
+function countdownEl(key: string, fallbackMs: number): HTMLElement {
+  const at = state.deadlines[key] ?? Date.now() + fallbackMs;
+  return h('span', { class: 'countdown', 'data-deadline': String(at) }, secondsLeft(at));
+}
+
+function playerButtons(game: GameView, nameOf: (id: string) => string, picked: string | null, onPick: (id: string) => void): HTMLElement {
+  return h(
+    'div',
+    { class: 'hc-players' },
+    ...game.players
+      .filter((p) => p.id !== game.you)
+      .map((p) =>
+        h(
+          'button',
+          { type: 'button', class: `secondary${picked === p.id ? ' on' : ''}`, 'aria-pressed': String(picked === p.id), onClick: () => onPick(p.id) },
+          nameOf(p.id),
+        ),
+      ),
+  );
+}
+
+/** Botões do modo Hardcore: ROUBAR (sempre), esconder/passar (com ROUBAR ligado) e Denunciar roubo (sempre). */
+function hardcoreControls(game: GameView, nameOf: (id: string) => string): HTMLElement | null {
+  const hc = game.hc;
+  if (game.mode !== 'hardcore' || !hc) return null;
+  const playing = game.phase === 'playing';
+  const out = hc.outgoingOffer;
+  const hand = game.hand.length;
+  return h(
+    'div',
+    { class: 'hc-box' },
+    h(
+      'div',
+      { class: 'row' },
+      playing &&
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `hc-arm${hc.armed ? ' on' : ''}`,
+            'aria-pressed': String(hc.armed),
+            onClick: () => void hcAction(() => api.hc({ kind: hc.armed ? 'steal_disarm' : 'steal_arm' })),
+          },
+          hc.armed ? '🕵️ ROUBAR: ligado' : '🕵️ ROUBAR',
+        ),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'hc-accuse',
+          onClick: () => {
+            state.hcDialog = 'accuse';
+            state.accuseTarget = null;
+            state.accuseClaim = null;
+            render();
+          },
+        },
+        '🚨 Denunciar roubo',
+      ),
+    ),
+    playing &&
+      hc.armed &&
+      !out &&
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'secondary',
+            disabled: state.selection.ids.length === 0,
+            onClick: () => void hcAction(() => api.hc({ kind: 'hide', cardIds: state.selection.ids }), true),
+          },
+          `Esconder${state.selection.ids.length > 0 ? ` (${state.selection.ids.length})` : ''} na bunda`,
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'secondary', disabled: hand === 0 || game.players.length < 2, onClick: () => { state.hcDialog = 'pass'; render(); } },
+          'Passar carta',
+        ),
+      ),
+    playing && hc.armed && hc.stash.length > 0 && h('p', { class: 'muted small' }, `Escondidas: ${hc.stash.length} carta(s).`),
+    out &&
+      h(
+        'div',
+        { class: 'alert pending', role: 'status' },
+        ...(out.stage === 'asking'
+          ? [`Esperando ${nameOf(out.toId)} aceitar… (`, countdownEl('hc:out', out.msLeft), 's) ']
+          : [`Toque numa carta da sua mão para enviar a ${nameOf(out.toId)}. (`, countdownEl('hc:out', out.msLeft), 's) ']),
+        h('button', { type: 'button', class: 'mini', onClick: () => void hcAction(() => api.hc({ kind: 'offer_cancel' })) }, 'Cancelar'),
+      ),
+  );
+}
+
+/** Janelas do modo Hardcore: escolher jogador, oferta recebida, devolver carta e denunciar. */
+function hardcoreModals(game: GameView, nameOf: (id: string) => string): HTMLElement[] {
+  const hc = game.hc;
+  if (game.mode !== 'hardcore' || !hc) return [];
+  const list: HTMLElement[] = [];
+  const close = () => { state.hcDialog = null; render(); };
+  const modal = (...kids: Array<HTMLElement | false | string>) =>
+    h('div', { class: 'modal-back hc-modal' }, h('div', { class: 'modal', role: 'dialog' }, ...kids));
+
+  if (hc.incomingOffer && game.phase === 'playing') {
+    const from = hc.incomingOffer.fromId;
+    list.push(
+      modal(
+        h('h3', {}, '🤫 Psiu…'),
+        h('p', {}, `${nameOf(from)} quer te passar uma carta escondido. Você não vê qual é. (`, countdownEl('hc:in', hc.incomingOffer.msLeft), 's)'),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { type: 'button', class: 'primary', onClick: () => void hcAction(() => api.hc({ kind: 'offer_answer', accept: true })) }, 'Aceitar'),
+          h('button', { type: 'button', class: 'secondary', onClick: () => void hcAction(() => api.hc({ kind: 'offer_answer', accept: false })) }, '🚨 Denunciar'),
+        ),
+        h('p', { class: 'muted small' }, 'Denunciar faz quem ofereceu comprar 2 cartas.'),
+      ),
+    );
+  }
+  if (hc.giveBack && game.phase === 'playing') {
+    list.push(
+      modal(
+        h('h3', {}, 'Você recebeu uma carta'),
+        h('div', { class: 'center' }, cardFace(hc.giveBack.card)),
+        h('p', {}, `Veio de ${nameOf(hc.giveBack.fromId)}. Quer devolver? (`, countdownEl('hc:back', hc.giveBack.msLeft), 's)'),
+        h('button', { type: 'button', class: 'primary wide', onClick: () => void hcAction(() => api.hc({ kind: 'give_back' })) }, 'Devolver'),
+        h('p', { class: 'muted small' }, 'Se ignorar, a carta fica com você.'),
+      ),
+    );
+  }
+  if (state.hcDialog === 'pass' && game.phase === 'playing') {
+    list.push(
+      modal(
+        h('h3', {}, 'Passar carta para quem?'),
+        playerButtons(game, nameOf, null, (id) => {
+          state.hcDialog = null;
+          void hcAction(() => api.hc({ kind: 'offer', toId: id }));
+        }),
+        h('button', { type: 'button', class: 'link', onClick: close }, 'Fechar'),
+      ),
+    );
+  }
+  if (state.hcDialog === 'accuse') {
+    const ready = state.accuseTarget !== null && state.accuseClaim !== null;
+    list.push(
+      modal(
+        h('h3', {}, '🚨 Denunciar roubo'),
+        h('p', { class: 'label' }, 'Quem roubou?'),
+        playerButtons(game, nameOf, state.accuseTarget, (id) => { state.accuseTarget = id; render(); }),
+        h('p', { class: 'label' }, 'O que foi?'),
+        h(
+          'div',
+          { class: 'hc-players' },
+          ...claimOptions.map((c) =>
+            h(
+              'button',
+              { type: 'button', class: `secondary${state.accuseClaim === c ? ' on' : ''}`, 'aria-pressed': String(state.accuseClaim === c), onClick: () => { state.accuseClaim = c; render(); } },
+              STEAL_LABELS[c],
+            ),
+          ),
+        ),
+        h('p', { class: 'muted small' }, 'Se errar (pessoa, tipo ou nem houve roubo), quem compra 2 cartas é você.'),
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'primary',
+              disabled: !ready,
+              onClick: () => {
+                const target = state.accuseTarget!;
+                const claim = state.accuseClaim!;
+                state.hcDialog = null;
+                void hcAction(() => api.hc({ kind: 'accuse', targetId: target, claim }));
+              },
+            },
+            'Denunciar',
+          ),
+          h('button', { type: 'button', class: 'secondary', onClick: close }, 'Cancelar'),
+        ),
+      ),
+    );
+  }
+  return list;
+}
+
+function reportLine(item: HardcoreReportItem, nameOf: (id: string) => string): string {
+  const n = item.cards.length;
+  const faces = item.cards.map(cardText).join(', ');
+  if (item.kind === 'hide') return `escondeu ${n} carta${n > 1 ? 's' : ''} na bunda (${faces})`;
+  if (item.kind === 'pass') return `passou ${faces} para ${item.partnerId ? nameOf(item.partnerId) : 'alguém'}`;
+  return `jogou ${faces}${item.against ? ` sobre ${cardText(item.against)}` : ''} (carta errada)`;
+}
+
+function reportPanel(game: GameView, nameOf: (id: string) => string): HTMLElement | null {
+  const report = game.hc?.report;
+  if (game.mode !== 'hardcore' || !report) return null;
+  const by = new Map<string, HardcoreReportItem[]>();
+  for (const item of report) by.set(item.thiefId, [...(by.get(item.thiefId) ?? []), item]);
+  return h(
+    'div',
+    { class: 'hc-report' },
+    h('h3', {}, '🕵️ Roubos que deram certo'),
+    by.size === 0 && h('p', { class: 'muted small' }, 'Ninguém roubou com sucesso. Mesa honesta (ou atenta)!'),
+    ...[...by.entries()].map(([thief, items]) =>
+      h(
+        'div',
+        { class: 'hc-thief' },
+        h('strong', {}, `${nameOf(thief)} — ${items.length} roubo${items.length > 1 ? 's' : ''}`),
+        h('ul', {}, ...items.map((it) => h('li', {}, reportLine(it, nameOf)))),
+      ),
+    ),
+  );
+}
+
 function selectionPanel(preview: SelectionPreview): HTMLElement | null {
   if (preview.cards.length === 0) return null;
   const last = preview.cards.length - 1;
@@ -979,7 +1245,9 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
   const playing = game.phase === 'playing';
   const myTurn = isMyTurn(game);
   const preview = previewSelection(game, state.selection);
-  const canSelect = myTurn && !game.frozen && !state.busy;
+  const armed = playing && game.hc?.armed === true;
+  const sending = game.hc?.outgoingOffer?.stage === 'choosing';
+  const canSelect = (myTurn && !game.frozen && !state.busy) || (armed && !state.busy) || sending;
 
   let status: string;
   if (!playing) status = 'Fim de jogo';
@@ -1030,6 +1298,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
         'div',
         { class: 'table-bar' },
         h('span', { class: 'badge' }, `Sala ${room.code}`),
+        game.mode === 'hardcore' && h('span', { class: 'badge hc-badge' }, '🕵️ Hardcore'),
         h(
           'button',
           {
@@ -1104,6 +1373,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
       ),
 
       !playing && resultsPanel(room, game, nameOf),
+      !playing && reportPanel(game, nameOf),
 
       (playing || game.hand.length > 0) && h('p', { class: 'label' }, `Sua mão (${game.hand.length})`),
       h(
@@ -1112,7 +1382,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
         ...sortedHand(game.hand).map((card) => {
           const index = state.selection.ids.indexOf(card.id);
           const selected = index >= 0;
-          const playable = canSelect && game.playableCardIds.includes(card.id);
+          const playable = canSelect && !sending && (armed || game.playableCardIds.includes(card.id));
           return h(
             'button',
             {
@@ -1121,7 +1391,8 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
               disabled: !canSelect,
               'aria-pressed': String(selected),
               'aria-label': `${cardDescription(card)}${selected ? `, selecionada, posição ${index + 1}` : ''}`,
-              onClick: () => toggleSelect(card),
+              onClick: () =>
+                sending ? void hcAction(() => api.hc({ kind: 'offer_send', cardId: card.id })) : toggleSelect(card),
             },
             cardFace(card),
             selected && h('span', { class: 'sel-order' }, String(index + 1)),
@@ -1129,6 +1400,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
         }),
       ),
 
+      hardcoreControls(game, nameOf),
       selectionPanel(preview),
       hint && h('p', { class: 'muted small center' }, hint),
 
@@ -1158,6 +1430,7 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
           ),
         ),
       state.showHistory && historyModal(game),
+      ...hardcoreModals(game, nameOf),
       h(
         'button',
         { type: 'button', class: 'link', disabled: state.busy, onClick: () => void leaveRoom() },
@@ -1395,6 +1668,10 @@ socket.on('game:state', (view) => {
   const now = Date.now();
   state.deadlines = {};
   for (const w of view.unoWindows) state.deadlines[w.playerId] = now + w.msLeft;
+  if (view.hc?.incomingOffer) state.deadlines['hc:in'] = now + view.hc.incomingOffer.msLeft;
+  if (view.hc?.giveBack) state.deadlines['hc:back'] = now + view.hc.giveBack.msLeft;
+  if (view.hc?.outgoingOffer) state.deadlines['hc:out'] = now + view.hc.outgoingOffer.msLeft;
+  if (view.phase === 'finished' && state.hcDialog === 'pass') state.hcDialog = null;
   render();
 });
 

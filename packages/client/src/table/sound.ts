@@ -41,6 +41,8 @@ export function soundFor(cue: TableCue): SoundName | null {
       return 'uno';
     case 'reshuffle':
       return 'shuffle';
+    case 'accusation':
+      return 'uno';
     case 'finished':
       return 'win';
     default:
