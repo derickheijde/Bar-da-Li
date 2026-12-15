@@ -2,8 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import {
   AVATAR_COUNT,
   EMOTE_COOLDOWN_MS,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
+  GAME_LIMITS,
   ROOM_CODE_ALPHABET,
   REMOVE_AFTER_MS,
   ROOM_CODE_LENGTH,
@@ -152,8 +151,9 @@ export class RoomManager {
         'Esta sala já iniciou a partida. Só quem já estava jogando pode voltar.',
       );
     }
-    if (room.players.length >= MAX_PLAYERS) {
-      return fail('ROOM_FULL', `A sala está cheia (máximo de ${MAX_PLAYERS} jogadores).`);
+    const limits = GAME_LIMITS[room.gameId];
+    if (room.players.length >= limits.max) {
+      return fail('ROOM_FULL', `A sala está cheia (máximo de ${limits.max} jogadores).`);
     }
 
     const nick = validateNickname(nicknameRaw);
@@ -239,7 +239,7 @@ export class RoomManager {
       this.removeRoom(room);
       return { ok: true, value: { room: null } };
     }
-    if (room.status === 'playing' && active.length < MIN_PLAYERS) {
+    if (room.status === 'playing' && active.length < GAME_LIMITS[room.gameId].min) {
       room.status = 'finished';
     }
     if (room.hostId === player.id) this.reassignHost(room);
@@ -257,11 +257,12 @@ export class RoomManager {
       return fail('NOT_HOST', 'Só o anfitrião pode iniciar a partida.');
     }
     if (room.status !== 'lobby') return fail('WRONG_STATE', 'A partida já foi iniciada.');
-    if (room.players.length < MIN_PLAYERS) {
-      return fail('NOT_ENOUGH_PLAYERS', `São necessários pelo menos ${MIN_PLAYERS} jogadores.`);
+    const limits = GAME_LIMITS[room.gameId];
+    if (room.players.length < limits.min) {
+      return fail('NOT_ENOUGH_PLAYERS', `São necessários pelo menos ${limits.min} jogadores.`);
     }
-    if (room.players.length > MAX_PLAYERS) {
-      return fail('ROOM_FULL', `O máximo é de ${MAX_PLAYERS} jogadores.`);
+    if (room.players.length > limits.max) {
+      return fail('ROOM_FULL', `O máximo é de ${limits.max} jogadores.`);
     }
     if (room.players.some((p) => !p.connected)) {
       return fail('PLAYER_DISCONNECTED', 'Há jogadores desconectados. Aguarde a volta deles.');
@@ -299,7 +300,7 @@ export class RoomManager {
     target.abandoned = true;
     this.unindex(target);
     room.lastActivity = this.now();
-    if (room.players.filter((p) => !p.abandoned).length < MIN_PLAYERS) room.status = 'finished';
+    if (room.players.filter((p) => !p.abandoned).length < GAME_LIMITS[room.gameId].min) room.status = 'finished';
     return { ok: true, value: { room, removedId: target.id } };
   }
 
@@ -434,8 +435,8 @@ export class RoomManager {
       status: room.status,
       hostId: room.hostId,
       players,
-      minPlayers: MIN_PLAYERS,
-      maxPlayers: MAX_PLAYERS,
+      minPlayers: GAME_LIMITS[room.gameId].min,
+      maxPlayers: GAME_LIMITS[room.gameId].max,
       deckCount: deckCountFor(visible.length),
       mode: room.gameId === 'uno' ? room.mode : 'standard',
     };

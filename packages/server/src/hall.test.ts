@@ -45,7 +45,7 @@ describe('salão', () => {
     assert.ok(halls.sit(c.member.token, 1, 'presidente').ok);
     const bad = halls.sit(d.member.token, 9, 'uno');
     assert.equal(!bad.ok && bad.code, 'BAD_TABLE');
-    const noGame = halls.sit(d.member.token, 2, 'xadrez');
+    const noGame = halls.sit(d.member.token, 2, 'damas');
     assert.equal(noGame.ok, false);
 
     const v = halls.view(a.hall);

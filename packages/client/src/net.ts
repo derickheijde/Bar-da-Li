@@ -6,6 +6,7 @@ import type {
   ClientToServerEvents,
   Color,
   Appearance,
+  ChessAction,
   GameId,
   GameMode,
   HallJoinedPayload,
@@ -46,6 +47,9 @@ function newActionId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Ação do xadrez sem o actionId (ele é gerado no envio). */
+export type ChessInput = ChessAction extends infer A ? (A extends { actionId: string } ? Omit<A, 'actionId'> : never) : never;
+
 export const api = {
   play: (cardIds: string[], chosenColors?: Color[]) =>
     request(() => t().emitWithAck('game:play', { actionId: newActionId(), cardIds, chosenColors })),
@@ -57,6 +61,8 @@ export const api = {
   hc: (payload: Parameters<ClientToServerEvents['game:hc']>[0] extends infer P ? (P extends { actionId: string } ? Omit<P, 'actionId'> : never) : never) =>
     request(() => t().emitWithAck('game:hc', { ...payload, actionId: newActionId() } as Parameters<ClientToServerEvents['game:hc']>[0])),
   setMode: (mode: GameMode) => request(() => t().emitWithAck('room:mode', { mode })),
+  chess: (action: ChessInput) =>
+    request(() => t().emitWithAck('chess:act', { ...action, actionId: newActionId() } as ChessAction)),
   presPlay: (cardIds: string[]) =>
     request(() => t().emitWithAck('pres:play', { actionId: newActionId(), cardIds })),
   presPass: () => request(() => t().emitWithAck('pres:pass', { actionId: newActionId() })),

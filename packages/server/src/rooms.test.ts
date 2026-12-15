@@ -471,3 +471,20 @@ describe('personagem e provocações', () => {
     assert.equal(rm.emote(b!.token, '🔥', a!.id).ok, true);
   });
 });
+
+describe('xadrez: sala de 2 jogadores', () => {
+  it('aceita só 2; precisa de 2 para começar; o terceiro encontra a sala cheia', () => {
+    const m = new RoomManager();
+    const a = m.createRoom('Ana', 's1', 'xadrez');
+    assert.ok(a.ok);
+    const code = a.value.room.code;
+    const start1 = m.start(a.value.player.token);
+    assert.equal(start1.ok, false);
+    const b = m.joinRoom(code, 'Bia', 's2');
+    assert.ok(b.ok);
+    const c = m.joinRoom(code, 'Cai', 's3');
+    assert.equal(c.ok, false);
+    assert.equal(m.view(a.value.room).maxPlayers, 2);
+    assert.ok(m.start(a.value.player.token).ok);
+  });
+});

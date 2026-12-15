@@ -4,6 +4,7 @@ import {
   EMOTE_COOLDOWN_MS,
   COLORS,
   COLOR_LABELS,
+  CHESS_NAME,
   GAME_NAME,
   HUB_NAME,
   NICKNAME_MAX_LENGTH,
@@ -14,7 +15,7 @@ import {
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Appearance, Card, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
+import type { Appearance, Card, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
@@ -28,6 +29,7 @@ import {
   saveSession,
   socket,
 } from './net.ts';
+import type { ChessInput } from './net.ts';
 import {
   emptySelection,
   isMyTurn,
@@ -43,6 +45,7 @@ import { HubController } from './hub/index.ts';
 import { PresTableController } from './presidente/index.ts';
 import { pruneIds } from './presidente/cards.ts';
 import { presScreen } from './presidente/screen.ts';
+import { chessScreen } from './chess/screen.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
@@ -78,6 +81,11 @@ const state = {
   /** Visão do Presidente (quando a sala joga o Presidente) e as cartas escolhidas na mão. */
   pres: null as PresView | null,
   presSelection: [] as string[],
+  /** Xadrez: visão, casa selecionada, promoção pendente e confirmação de desistência. */
+  chess: null as ChessView | null,
+  chessSel: null as number | null,
+  chessPromo: null as { from: number; to: number } | null,
+  chessResign: false,
   /** Cartas escolhidas para a jogada, na ordem, e as cores dos coringas. */
   selection: emptySelection() as SelectionState,
   /** Fim (Date.now) de cada janela de denúncia de UNO, por jogador; o servidor manda o tempo restante. */
@@ -172,6 +180,7 @@ function attachVoice(): void {
 const GAME_TITLES: Record<GameId, { name: string; tagline: string }> = {
   uno: { name: GAME_NAME, tagline: 'Cartas, cerveja gelada e a velha rivalidade da mesa.' },
   presidente: { name: PRESIDENTE_NAME, tagline: 'Cubra a mesa, suba de cargo e brinde no fim.' },
+  xadrez: { name: CHESS_NAME, tagline: 'Pense antes de mexer, e não derrube o copo do vizinho.' },
 };
 
 function gameBrand(id: GameId): HTMLElement {
@@ -207,6 +216,7 @@ function resetTable(): void {
   state.game = null;
   state.pres = null;
   state.presSelection = [];
+  resetChess();
   table.reset();
   presTable.reset();
   state.selection = emptySelection();
@@ -681,7 +691,9 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
     h(
       'p',
       { class: 'muted small' },
-      room.gameId === 'presidente'
+      room.gameId === 'xadrez'
+        ? 'Xadrez com as regras oficiais. As cores são sorteadas e trocam a cada nova partida.'
+        : room.gameId === 'presidente'
         ? `Esta partida usará ${room.deckCount === 1 ? '1 baralho completo' : '2 baralhos completos'}, com os coringas.`
         : `Esta partida usará ${room.deckCount === 1 ? '1 baralho' : '2 baralhos'}.`,
     ),
@@ -807,6 +819,7 @@ function changeLook(next: Appearance): void {
 
 /** Tela da partida (a mesa de jogo). O lobby da mesa fica no salão. */
 function roomScreen(room: RoomView): HTMLElement {
+  if (room.gameId === 'xadrez' && state.chess) return chessGameScreen(room, state.chess);
   if (room.gameId === 'presidente' && state.pres) return presGameScreen(room, state.pres);
   if (room.gameId === 'uno' && state.game) return gameScreen(room, state.game);
   return h(
@@ -1444,6 +1457,93 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
   );
 }
 
+function resetChess(): void {
+  state.chess = null;
+  state.chessSel = null;
+  state.chessPromo = null;
+  state.chessResign = false;
+}
+
+/** Clique numa casa: seleciona uma peça sua, move para um destino legal (abrindo a promoção se preciso) ou desmarca. */
+function chessSquare(square: number): void {
+  const view = state.chess;
+  if (!view || view.phase !== 'playing' || view.turn !== view.yourColor || state.busy) return;
+  const targets = state.chessSel !== null ? (view.legal[state.chessSel] ?? []) : [];
+  if (state.chessSel !== null && targets.includes(square)) {
+    const piece = view.board[state.chessSel];
+    const lastRank = view.yourColor === 'w' ? 7 : 0;
+    if (piece && piece.toLowerCase() === 'p' && square >> 3 === lastRank) {
+      state.chessPromo = { from: state.chessSel, to: square };
+      render();
+      return;
+    }
+    const from = state.chessSel;
+    state.chessSel = null;
+    void chessAct({ type: 'move', from, to: square });
+    return;
+  }
+  state.chessSel = view.legal[square] && state.chessSel !== square ? square : null;
+  render();
+}
+
+async function chessAct(action: ChessInput): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  setError(null);
+  render();
+  const res = await api.chess(action);
+  state.busy = false;
+  if (!res.ok && res.code !== 'DUPLICATE_ACTION') setError(res.message);
+  render();
+}
+
+/** Tela do xadrez: tabuleiro em HTML/SVG (clássico ou neon, conforme o visual escolhido). */
+function chessGameScreen(room: RoomView, view: ChessView): HTMLElement {
+  return chessScreen({
+    room,
+    view,
+    brand: gameBrand('xadrez'),
+    banner: banner(),
+    selected: state.chessSel,
+    promo: state.chessPromo,
+    confirmResign: state.chessResign,
+    busy: state.busy,
+    extra: [rulebookButton('xadrez')],
+    onSquare: chessSquare,
+    onPromote: (piece) => {
+      const p = state.chessPromo;
+      state.chessPromo = null;
+      state.chessSel = null;
+      if (p) void chessAct({ type: 'move', from: p.from, to: p.to, promotion: piece });
+    },
+    onCancelPromo: () => {
+      state.chessPromo = null;
+      render();
+    },
+    onResignAsk: () => {
+      state.chessResign = true;
+      render();
+    },
+    onResignConfirm: () => {
+      state.chessResign = false;
+      void chessAct({ type: 'resign' });
+    },
+    onResignCancel: () => {
+      state.chessResign = false;
+      render();
+    },
+    onOffer: () => void chessAct({ type: 'offer_draw' }),
+    onAnswer: (accept) => void chessAct({ type: 'answer_draw', accept }),
+    onClaim: () => void chessAct({ type: 'claim_draw' }),
+    onLobby: () => void backToLobby(),
+    onLeave: () => void leaveRoom(),
+    onHall: () => {
+      state.tableView = false;
+      render();
+    },
+  });
+}
+
 /** Tela do Presidente: monta a mesa gráfica e entrega o resto para presidente/screen.ts. */
 function presGameScreen(room: RoomView, view: PresView): HTMLElement {
   const seats: TableSeatInfo[] = room.players.map((p) => ({
@@ -1655,6 +1755,7 @@ socket.on('room:update', (room) => {
       state.game = null;
       state.pres = null;
       state.presSelection = [];
+      resetChess();
       table.reset();
       presTable.reset();
       state.selection = emptySelection();
@@ -1675,6 +1776,22 @@ socket.on('game:state', (view) => {
   if (view.hc?.giveBack) state.deadlines['hc:back'] = now + view.hc.giveBack.msLeft;
   if (view.hc?.outgoingOffer) state.deadlines['hc:out'] = now + view.hc.outgoingOffer.msLeft;
   if (view.phase === 'finished' && state.hcDialog === 'pass') state.hcDialog = null;
+  render();
+});
+
+socket.on('chess:state', (view) => {
+  if (!state.session) return;
+  const prev = state.chess;
+  if (prev && view.ply > prev.ply) {
+    if (view.phase === 'finished' && prev.phase !== 'finished') playSfx('chessEnd');
+    else if (view.inCheck) playSfx('chessCheck');
+    else playSfx(view.lastMoveKind === 'capture' || view.lastMoveKind === 'promotion' ? 'chessCapture' : 'chessMove');
+  } else if (prev && prev.phase !== 'finished' && view.phase === 'finished') playSfx('chessEnd');
+  state.chess = view;
+  // Seleção só vale na sua vez e se a peça ainda pode mexer.
+  if (state.chessSel !== null && !view.legal[state.chessSel]) state.chessSel = null;
+  if (view.phase !== 'playing' || view.turn !== view.yourColor) state.chessPromo = null;
+  if (view.phase !== 'playing') state.chessResign = false;
   render();
 });
 

@@ -114,3 +114,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 ## Hardcore
 - Motor: `engine/src/hardcore.test.ts` (18 testes). Cliente: seleção com ROUBAR, sinais (cues). Interface real: `run13` (fluxo ROUBAR, esconder, denunciar, passar e devolver).
+
+## Xadrez
+- Motor: `engine/src/chess.test.ts` (perft das posições inicial, Kiwipete, 3, 4 e 5; roque, en passant, promoção, mates, empates, pontos; 600 partidas aleatórias). Interface real: `run15` (tabuleiro, seleção, promoção, placar, empate, desistência, 6 tamanhos de tela nos 2 visuais).

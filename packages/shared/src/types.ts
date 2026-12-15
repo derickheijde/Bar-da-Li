@@ -25,8 +25,15 @@ export const NICKNAME_MAX_LENGTH = 16;
 export const AVATAR_COUNT = 12;
 
 /** Jogos que o Bar da Li oferece. */
-export type GameId = 'uno' | 'presidente';
-export const GAME_IDS: readonly GameId[] = ['uno', 'presidente'];
+export type GameId = 'uno' | 'presidente' | 'xadrez';
+export const GAME_IDS: readonly GameId[] = ['uno', 'presidente', 'xadrez'];
+
+/** Mínimo e máximo de jogadores de cada jogo. */
+export const GAME_LIMITS: Readonly<Record<GameId, { min: number; max: number }>> = {
+  uno: { min: 2, max: 6 },
+  presidente: { min: 2, max: 6 },
+  xadrez: { min: 2, max: 2 },
+};
 export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && (GAME_IDS as readonly string[]).includes(v);
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
@@ -121,6 +128,10 @@ export type Ack<T extends object = object> =
 
 import type { Color, GameMode, GameView, StealKind } from './game.ts';
 import type { PresView } from './presidente.ts';
+import type { ChessAction, ChessView } from './chess.ts';
+
+/** Payload do cliente: a ação do xadrez sem o `actionId` obrigatório do tipo (ele vai junto). */
+export type ChessActionPayload = ChessAction;
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
 import type { HallJoinedPayload, HallPos, HallView } from './hall.ts';
@@ -135,6 +146,8 @@ export interface ClientToServerEvents {
   'game:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   'game:uno': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   'game:report': (payload: { actionId: string; targetId: string }, ack: (res: Ack) => void) => void;
+  /** Xadrez: uma ação (lance, desistir, empate). O servidor valida tudo. */
+  'chess:act': (payload: ChessActionPayload, ack: (res: Ack) => void) => void;
   'pres:play': (payload: { actionId: string; cardIds: string[] }, ack: (res: Ack) => void) => void;
   'pres:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   /** O Presidente/Vice-presidente devolve cartas de sua escolha na troca. */
@@ -219,6 +232,7 @@ export interface ServerToClientEvents {
   'game:state': (view: GameView) => void;
   /** Visão privada do Presidente: cada jogador recebe a sua. */
   'pres:state': (view: PresView) => void;
+  'chess:state': (view: ChessView) => void;
   /** Estado da fila do BarTube (enviado a quem entra e a cada mudança). */
   'media:state': (state: MediaState) => void;
   /** Quem está no chat de voz (ids de quem está no salão). */

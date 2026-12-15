@@ -5,6 +5,7 @@ import {
   HALL_SPAWNS,
   HALL_SPEED,
   HALL_TABLE_COUNT,
+  GAME_LIMITS,
   MAX_PLAYERS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -231,7 +232,7 @@ export class HallManager {
     } else {
       const room = this.rooms.get(code);
       if (room && room.status !== 'lobby') return fail('TABLE_BUSY', 'Esta mesa já está jogando.');
-      if (room && room.players.length >= MAX_PLAYERS) return fail('ROOM_FULL', 'Esta mesa está cheia.');
+      if (room && room.players.length >= GAME_LIMITS[room.gameId].max) return fail('ROOM_FULL', 'Esta mesa está cheia.');
       res = this.rooms.joinRoom(code, member.nickname, member.socketId, member.look);
     }
     if (!res.ok) return res;
@@ -436,7 +437,7 @@ export class HallManager {
         status: room.status,
         memberIds: ids,
         hostId: byPlayer.get(room.hostId) ?? null,
-        maxPlayers: MAX_PLAYERS,
+        maxPlayers: GAME_LIMITS[room.gameId].max,
       };
     });
     return { code: hall.code, maxMembers: HALL_MAX_MEMBERS, members, tables };

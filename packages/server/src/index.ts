@@ -16,24 +16,29 @@ import type {
   JoinedPayload,
   VoiceIceServer,
   MediaState,
+  ChessAction,
   PresAction,
   ServerToClientEvents,
   StealKind,
 } from '@boteco/shared';
 import {
   applyAction,
+  applyChessAction,
   applyPresAction,
   closeUnoWindow,
+  createChess,
   createGame,
   createPresidente,
   expireGiveBack,
   expireOffer,
+  getChessView,
   getPlayerView,
   getPresView,
+  removeChessPlayer,
   removePlayer,
   removePresPlayer,
 } from '@boteco/engine';
-import type { GameState, PresState } from '@boteco/engine';
+import type { ChessState, GameState, PresState } from '@boteco/engine';
 import { HallManager } from './hall.ts';
 import type { HallRecord } from './hall.ts';
 import { RoomManager } from './rooms.ts';
@@ -56,10 +61,14 @@ const halls = new HallManager(rooms);
 const games = new Map<string, GameState>();
 /** Partidas do Presidente (uma por sala cujo jogo é o Presidente). */
 const presGames = new Map<string, PresState>();
+/** Partidas de xadrez (uma por sala cujo jogo é o xadrez). */
+const chessGames = new Map<string, ChessState>();
 /** Fila do BarTube de cada salão (só na memória): continua tocando quando uma partida começa. */
 const media = new MediaManager({ fetchTitle: youtubeTitle });
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
 const lastWinners = new Map<string, string>();
+/** Quem jogou de brancas na última partida de xadrez de cada sala (para inverter os lados). */
+const chessWhite = new Map<string, string>();
 /** Relógio das janelas de UNO (3 s): só o servidor mede o tempo. */
 const unoClock = new UnoClock();
 /** Modo Hardcore: prazo para responder/escolher numa oferta de passar carta (5 s) e para devolver a carta recebida (3 s). */
@@ -292,16 +301,38 @@ function settlePres(room: RoomRecord): void {
   sendPresToAll(room);
 }
 
+/** Envia a um jogador a SUA visão do xadrez. */
+function sendChessTo(socketId: string | null, game: ChessState, playerId: string): void {
+  if (!socketId) return;
+  const view = getChessView(game, playerId);
+  if (view) io.to(socketId).emit('chess:state', view);
+}
+
+/** Depois de QUALQUER mudança no xadrez: registra o fim da partida e envia as visões. */
+function settleChess(room: RoomRecord): void {
+  const game = chessGames.get(room.code);
+  if (!game) return;
+  const wasPlaying = room.status === 'playing';
+  if (game.phase === 'finished') rooms.markFinished(room);
+  if (wasPlaying && room.status !== 'playing') broadcast(room);
+  for (const p of room.players) if (!p.abandoned) sendChessTo(p.socketId, game, p.id);
+}
+
 /** Reconcilia a partida da sala, seja qual for o jogo. */
 function settleRoom(room: RoomRecord): void {
-  if (room.gameId === 'presidente') settlePres(room);
+  if (room.gameId === 'xadrez') settleChess(room);
+  else if (room.gameId === 'presidente') settlePres(room);
   else settle(room);
 }
 
 function dropGame(code: string, forgetWinner = true): void {
   games.delete(code);
   presGames.delete(code);
-  if (forgetWinner) lastWinners.delete(code);
+  chessGames.delete(code);
+  if (forgetWinner) {
+    lastWinners.delete(code);
+    chessWhite.delete(code);
+  }
   unoClock.clearRoom(code);
   hcOfferClock.clearRoom(code);
   hcBackClock.clearRoom(code);
@@ -377,6 +408,8 @@ function leaveSeat(token: string): { ok: boolean; code?: string; message?: strin
   if (game && playerId) removePlayer(game, playerId);
   const pres = presGames.get(room.code);
   if (pres && playerId) removePresPlayer(pres, playerId);
+  const chess = chessGames.get(room.code);
+  if (chess && playerId) removeChessPlayer(chess, playerId);
   broadcast(room);
   settleRoom(room);
   return { ok: true, code };
@@ -388,6 +421,8 @@ function resendGameState(socket: GameSocket, room: RoomRecord, player: PlayerRec
   if (game) sendGameTo(socket.id, room, game, player.id);
   const pres = presGames.get(room.code);
   if (pres) sendPresTo(socket.id, pres, player.id);
+  const chess = chessGames.get(room.code);
+  if (chess) sendChessTo(socket.id, chess, player.id);
 }
 
 function unbind(socket: GameSocket, code: string): void {
@@ -761,7 +796,14 @@ io.on('connection', (socket: GameSocket) => {
       const room = res.value.room;
       const seated = room.players.filter((p) => !p.abandoned).map((p) => p.id);
       const firstPlayerId = lastWinners.get(room.code) ?? null;
-      if (room.gameId === 'presidente') {
+      if (room.gameId === 'xadrez') {
+        // Cores: sorteadas na 1ª partida; em "Jogar novamente" os lados se invertem.
+        const [a, b] = seated as [string, string];
+        const last = chessWhite.get(room.code);
+        const whiteId = last && (last === a || last === b) ? (last === a ? b : a) : Math.random() < 0.5 ? a : b;
+        chessWhite.set(room.code, whiteId);
+        chessGames.set(room.code, createChess(whiteId, whiteId === a ? b : a));
+      } else if (room.gameId === 'presidente') {
         presGames.set(room.code, createPresidente(seated, { firstPlayerId }));
       } else {
         games.set(room.code, createGame(seated, { firstPlayerId, mode: room.gameId === 'uno' ? room.mode : 'standard' }));
@@ -799,6 +841,8 @@ io.on('connection', (socket: GameSocket) => {
       if (game) removePlayer(game, removedId);
       const pres = presGames.get(room.code);
       if (pres) removePresPlayer(pres, removedId);
+      const chess = chessGames.get(room.code);
+      if (chess) removeChessPlayer(chess, removedId);
       reply(ack, { ok: true });
       broadcast(room);
       settleRoom(room);
@@ -982,6 +1026,25 @@ io.on('connection', (socket: GameSocket) => {
     }),
   );
 
+  /** Ação do xadrez (lance, desistir, empate). O servidor valida tudo; o cliente só pede. */
+  socket.on(
+    'chess:act',
+    guard((payload: ChessAction, ack: unknown) => {
+      const token = tokenOf(socket);
+      const entry = token ? rooms.getByToken(token) : undefined;
+      if (!entry) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const { room, player } = entry;
+      const game = chessGames.get(room.code);
+      if (!game || room.gameId !== 'xadrez' || room.status !== 'playing') {
+        return reply(ack, failure('WRONG_STATE', 'Não há partida em andamento.'));
+      }
+      const res = applyChessAction(game, player.id, payload);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      settleChess(room);
+    }),
+  );
+
   socket.on('disconnect', () => {
     const room = rooms.disconnect(socket.id);
     if (room) broadcast(room);
@@ -1028,7 +1091,7 @@ const sweeper = setInterval(() => {
     if (hallSigs.get(hall.code) !== sig) broadcastHall(hall);
   }
   // Partidas de salas que deixaram de existir.
-  for (const code of [...games.keys(), ...presGames.keys()]) {
+  for (const code of [...games.keys(), ...presGames.keys(), ...chessGames.keys()]) {
     if (!rooms.get(code)) dropGame(code);
   }
   for (const code of lastWinners.keys()) {
@@ -1038,7 +1101,7 @@ const sweeper = setInterval(() => {
 sweeper.unref();
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bar da Li (UNO e Presidente) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
+  console.log(`Bar da Li (UNO, Presidente e Xadrez) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
 });
 
 function shutdown(): void {

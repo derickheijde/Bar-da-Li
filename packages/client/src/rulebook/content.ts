@@ -12,7 +12,7 @@ export interface Section {
 }
 
 export interface Article {
-  id: 'uno' | 'presidente';
+  id: 'uno' | 'presidente' | 'xadrez';
   icon: string;
   title: string;
   intro: string;
@@ -230,4 +230,92 @@ export const PRESIDENTE_ARTICLE: Article = {
   ],
 };
 
-export const ARTICLES: readonly Article[] = [UNO_ARTICLE, PRESIDENTE_ARTICLE];
+export const XADREZ_ARTICLE: Article = {
+  id: 'xadrez',
+  icon: '♟️',
+  title: 'Xadrez do Bar',
+  intro: 'Duelo para 2 jogadores, com as regras oficiais da FIDE. Dê xeque-mate no rei do adversário.',
+  sections: [
+    {
+      title: 'Começo e cores',
+      blocks: [
+        ul(
+          'As brancas começam e jogam alternando as vezes com as marrons.',
+          'Na 1ª partida as cores são sorteadas. Em "Jogar novamente" os lados se invertem.',
+          'Para mover: toque na peça (os lances possíveis aparecem marcados) e toque no destino.',
+          'Peça tocada que não pode mexer não é selecionada. Lance ilegal nunca é aceito.',
+        ),
+      ],
+    },
+    {
+      title: 'Como cada peça anda',
+      blocks: [
+        {
+          t: 'table',
+          head: ['Peça', 'Movimento'],
+          rows: [
+            ['Rei', '1 casa em qualquer direção. Nunca pode ficar em xeque.'],
+            ['Dama', 'Quantas casas quiser em linha reta ou na diagonal, sem pular peças.'],
+            ['Torre', 'Quantas casas quiser na horizontal ou vertical.'],
+            ['Bispo', 'Quantas casas quiser na diagonal (fica sempre na mesma cor de casa).'],
+            ['Cavalo', 'Em "L": 2 casas numa direção e 1 de lado. É o único que pula outras peças.'],
+            ['Peão', 'Anda 1 casa para frente (2 na primeira vez) e captura 1 casa na diagonal para frente.'],
+          ],
+        },
+        p('Capturar é parar na casa da peça adversária, que sai do jogo. Você não captura as próprias peças.'),
+      ],
+    },
+    {
+      title: 'Lances especiais',
+      blocks: [
+        ul(
+          'Roque: o rei anda 2 casas para o lado da torre e a torre pula para o outro lado dele. Só vale se rei e torre nunca se mexeram, não há peças entre eles, o rei não está em xeque e não passa nem para em casa atacada.',
+          'En passant: se um peão adversário avançar 2 casas e parar ao lado do seu, você pode capturá-lo como se tivesse andado só 1. Só vale logo no lance seguinte.',
+          'Promoção: peão que chega à última fila vira dama, torre, bispo ou cavalo, à sua escolha (quase sempre dama).',
+        ),
+      ],
+    },
+    {
+      title: 'Xeque e xeque-mate',
+      blocks: [
+        ul(
+          'Xeque: seu rei está ameaçado. Você precisa sair dele: mover o rei, bloquear o ataque ou capturar a peça que ataca.',
+          'Xeque-mate: o rei está em xeque e não há como escapar. Quem deu o mate vence.',
+          'Peça cravada: se mover uma peça deixaria o seu rei em xeque, esse lance é proibido.',
+        ),
+      ],
+    },
+    {
+      title: 'Empates',
+      blocks: [
+        ul(
+          'Afogamento: quem está na vez não tem lance legal, mas seu rei não está em xeque.',
+          'Acordo: um jogador oferece empate e o outro aceita ou recusa. A oferta some se o adversário jogar sem responder.',
+          'Tripla repetição: a mesma posição (com as mesmas possibilidades) 3 vezes. Quem está na vez pode reivindicar o empate. Com 5 vezes ele é automático.',
+          'Regra dos 50 lances: 50 lances de cada lado sem captura nem movimento de peão. Pode ser reivindicado; com 75 é automático.',
+          'Material insuficiente: não dá para dar mate (rei contra rei, rei e bispo ou cavalo contra rei, ou só bispos da mesma cor de casa).',
+        ),
+        p('Desistir também vale: quem desiste perde. Quem sai da mesa no meio da partida perde por abandono. Não há relógio.'),
+      ],
+    },
+    {
+      title: 'Pontos das peças capturadas',
+      blocks: [
+        {
+          t: 'table',
+          head: ['Peça', 'Pontos'],
+          rows: [
+            ['Peão', '1'],
+            ['Cavalo', '3'],
+            ['Bispo', '3'],
+            ['Torre', '5'],
+            ['Dama', '9'],
+          ],
+        },
+        p('Ao lado do nome de cada jogador aparecem as peças que ele capturou. O +N mostra a vantagem de material de quem está na frente (padrão chess.com): é a diferença de pontos das peças que ainda estão no tabuleiro, então promoções também contam. O rei não tem valor.'),
+      ],
+    },
+  ],
+};
+
+export const ARTICLES: readonly Article[] = [UNO_ARTICLE, PRESIDENTE_ARTICLE, XADREZ_ARTICLE];

@@ -6,15 +6,17 @@ import { drawSalon } from '../art/salon.ts';
 import { GAMES, findGame } from './games.ts';
 
 describe('salão e lista de jogos', () => {
-  it('a lista traz UNO e Presidente, cada um com nome e ícone', () => {
-    assert.equal(GAMES.length, 2);
+  it('a lista traz UNO, Presidente e Xadrez, cada um com nome e ícone', () => {
+    assert.equal(GAMES.length, 3);
     assert.equal(GAMES[0]!.name, 'UNO — Regras do Bar');
     assert.equal(GAMES[1]!.name, 'Presidente — Regras do Bar');
     for (const g of GAMES) assert.ok(g.icon.length > 0);
     assert.equal(new Set(GAMES.map((g) => g.icon)).size, GAMES.length, 'ícones diferentes');
     assert.equal(findGame('uno')?.id, 'uno');
     assert.equal(findGame('presidente')?.id, 'presidente');
-    assert.equal(findGame('xadrez'), undefined);
+    assert.equal(GAMES[2]!.name, 'Xadrez do Bar');
+    assert.equal(findGame('xadrez')?.id, 'xadrez');
+    assert.equal(findGame('damas'), undefined);
   });
 
   it('o salão tem 5 mesas clicáveis, dentro da tela e sem sobreposição', () => {

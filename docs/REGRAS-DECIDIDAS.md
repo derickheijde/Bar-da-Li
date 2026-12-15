@@ -263,3 +263,11 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 ## v15.1: passar a vez só depois de comprar (substitui o item 19 no que conflitar)
 - Passar a vez sem pilha pendente **só é permitido depois de comprar** a carta do turno (tendo ou não carta jogável). Quem tem a carta certa mas quer guardá-la compra primeiro. Sem carta no monte, a compra vale (compra o que existir) e libera o passe.
 - A cor ativa deixou de aparecer num selo no canto da mesa: ela já está no contorno da carta do topo. O selo do canto (cor e sentido) foi removido por completo.
+
+## Xadrez do Bar (v17)
+- 3º jogo do salão, 2 jogadores exatos (`GAME_LIMITS` em `packages/shared`). Regras oficiais da FIDE: todas as peças, roque, en passant, promoção (escolha da peça), xeque, xeque-mate, afogamento, material insuficiente, empate por acordo, tripla repetição e 50 lances (reivindicados na sua vez), 5 repetições e 75 lances (automáticos), desistência e abandono (perde quem sai). Motor em `packages/engine/src/chess.ts`, validado por perft (contagem de lances) em 5 posições-padrão.
+- **Sem relógio** (não foi pedido). Cores sorteadas na 1ª partida; em "Jogar novamente" os lados se invertem.
+- **Pontos de peças (chess.com):** peão 1, cavalo 3, bispo 3, torre 5, dama 9. Cada jogador mostra as peças que capturou; o +N aparece em quem está na frente (diferença do material que resta no tabuleiro, então promoções contam).
+- Oferta de empate: um por vez; cai se o adversário jogar sem responder; oferecer de volta equivale a aceitar.
+- Visual: tabuleiro HTML/SVG. Clássico = casas claras e marrons, peças brancas e marrons; Neon = peças com contorno luminoso (ciano × magenta), casas azul-marinho.
+- Mover: tocar na peça (lances possíveis marcados) e no destino. Arrastar não está implementado.

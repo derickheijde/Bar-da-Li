@@ -5,7 +5,7 @@
  */
 import { loadMuted } from './table/sound.ts';
 
-export type SfxName = 'hallEnter' | 'voiceJoin' | 'voiceLeave' | 'peerJoin' | 'peerLeave';
+export type SfxName = 'hallEnter' | 'voiceJoin' | 'voiceLeave' | 'peerJoin' | 'peerLeave' | 'chessMove' | 'chessCapture' | 'chessCheck' | 'chessEnd';
 
 interface Note {
   freq: number;
@@ -37,6 +37,21 @@ export const SFX_SCORES: Record<SfxName, Note[]> = {
   // outra pessoa entrou / saiu da chamada (mais baixinho)
   peerJoin: [{ freq: 600, at: 0, dur: 0.09, type: 'sine', gain: 0.09, slideTo: 760 }],
   peerLeave: [{ freq: 520, at: 0, dur: 0.1, type: 'sine', gain: 0.09, slideTo: 380 }],
+  // xadrez: peça na madeira, captura (mais forte), xeque (alerta) e fim de partida
+  chessMove: [{ freq: 220, at: 0, dur: 0.07, type: 'triangle', gain: 0.18, slideTo: 150 }],
+  chessCapture: [
+    { freq: 200, at: 0, dur: 0.09, type: 'triangle', gain: 0.24, slideTo: 110 },
+    { freq: 330, at: 0.04, dur: 0.07, type: 'square', gain: 0.06 },
+  ],
+  chessCheck: [
+    { freq: 660, at: 0, dur: 0.08, type: 'square', gain: 0.07 },
+    { freq: 880, at: 0.09, dur: 0.12, type: 'square', gain: 0.07 },
+  ],
+  chessEnd: [
+    { freq: 392, at: 0, dur: 0.18, type: 'triangle', gain: 0.16 },
+    { freq: 523, at: 0.16, dur: 0.18, type: 'triangle', gain: 0.16 },
+    { freq: 659, at: 0.32, dur: 0.4, type: 'triangle', gain: 0.18 },
+  ],
 };
 
 /** Quem chegou e quem saiu da chamada entre duas listas (sem contar a mim). Puro e testável. */
