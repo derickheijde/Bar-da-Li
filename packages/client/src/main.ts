@@ -14,6 +14,7 @@ import {
   ROOM_CODE_LENGTH,
   isWildKind,
   normalizeRoomCode,
+  randomAppearance,
 } from '@boteco/shared';
 import type { Appearance, Card, ChessClockMode, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
@@ -55,7 +56,8 @@ import { BarTube } from './media/bartube.ts';
 import { VoiceChat } from './voice/voice.ts';
 import { rulebookButton } from './rulebook/book.ts';
 import { Legal, themeLabel } from './legal/legal.ts';
-import { toggleTheme } from './theme.ts';
+import { setTheme, toggleTheme } from './theme.ts';
+import { forgetProfile, hasSavedProfile, loadLastCode, saveLastCode } from './profile.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -103,6 +105,11 @@ const state = {
   hallEmoteTarget: null as string | null,
   hallEmoteLockUntil: 0,
   code: '',
+  /** Último salão em que este navegador entrou (para voltar com um toque). */
+  lastCode: loadLastCode(),
+  forgetAsk: false,
+  /** Este navegador já tinha um jogador guardado ao abrir (mostra "bem-vindo de volta"). */
+  knownPlayer: hasSavedProfile(),
   error: null as string | null,
   notice: null as string | null,
   copied: false,
@@ -238,6 +245,9 @@ function enterRoom(payload: JoinedPayload): void {
 
 /** Entrou (ou voltou) ao salão. Se já estava sentado numa mesa, a mesa volta junto. */
 function enterHall(payload: HallJoinedPayload): void {
+  state.lastCode = payload.hall.code;
+  saveLastCode(payload.hall.code);
+  saveLook(state.look);
   state.hallSession = payload.session;
   state.hall = payload.hall;
   state.error = null;
@@ -282,9 +292,9 @@ async function createHall(): Promise<void> {
   render();
 }
 
-async function joinHall(): Promise<void> {
+async function joinHall(fixedCode?: string): Promise<void> {
   if (state.busy) return;
-  const code = normalizeRoomCode(state.code);
+  const code = normalizeRoomCode(fixedCode ?? state.code);
   if (!code) {
     setError(`Digite o código do salão (${ROOM_CODE_LENGTH} caracteres).`);
     render();
@@ -299,7 +309,26 @@ async function joinHall(): Promise<void> {
     enterHall(res);
     playSfx('hallEnter');
   }
-  else setError(res.message);
+  else {
+    if (res.code === 'HALL_NOT_FOUND' && code === state.lastCode) {
+      state.lastCode = '';
+      saveLastCode('');
+    }
+    setError(res.message);
+  }
+  render();
+}
+
+/** Apaga o que este navegador guarda do jogador (apelido, personagem, visual, som, último salão). */
+function forgetMe(): void {
+  setTheme('classic'); // antes de apagar: setTheme grava a escolha
+  forgetProfile();
+  state.nickname = '';
+  state.look = randomAppearance();
+  state.lastCode = '';
+  state.forgetAsk = false;
+  state.knownPlayer = false;
+  setError(null);
   render();
 }
 
@@ -767,6 +796,7 @@ function entryScreen(): HTMLElement {
     autocapitalize: 'words',
     onInput: (e: Event) => {
       state.nickname = (e.target as HTMLInputElement).value;
+      saveNickname(state.nickname);
     },
   });
   const code = h('input', {
@@ -790,16 +820,24 @@ function entryScreen(): HTMLElement {
   };
 
   const hasInvite = Boolean(inviteCode);
+  const returning = !hasInvite && state.knownPlayer && state.nickname.trim() !== '';
+  const quickCode = !hasInvite && state.lastCode ? state.lastCode : '';
 
   return h(
     'main',
     { class: 'screen' },
-    brand(HUB_NAME, hasInvite ? 'Você foi convidado para o salão do bar.' : 'Monte seu personagem e abra um salão para jogar com os amigos.'),
+    brand(HUB_NAME, hasInvite ? 'Você foi convidado para o salão do bar.' : returning ? `Bem-vindo de volta, ${state.nickname.trim()}!` : 'Monte seu personagem e abra um salão para jogar com os amigos.'),
     h(
       'section',
       { class: 'card' },
       banner(),
       hasInvite && h('p', { class: 'invite-hint' }, `Você foi convidado para o salão `, h('strong', {}, inviteCode!), '.'),
+      quickCode &&
+        h(
+          'button',
+          { type: 'button', class: 'primary wide quick-return', disabled: state.busy || !state.nickname.trim(), onClick: () => void joinHall(quickCode) },
+          `↩️ Voltar ao salão ${quickCode}`,
+        ),
       h('label', { for: 'nick' }, 'Seu apelido'),
       nick,
       h('h2', {}, 'Seu personagem'),
@@ -817,6 +855,27 @@ function entryScreen(): HTMLElement {
         'Criar salão',
       ),
       h('p', { class: 'muted small center' }, 'No salão cabem até 6 pessoas. Quem criar manda o link para os amigos.'),
+      hasSavedProfile() &&
+        h(
+          'p',
+          { class: 'center forget' },
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `link-btn${state.forgetAsk ? ' danger' : ''}`,
+              title: 'Apaga deste aparelho o apelido, o personagem, o visual, o som e o último salão.',
+              onClick: () => {
+                if (state.forgetAsk) forgetMe();
+                else {
+                  state.forgetAsk = true;
+                  render();
+                }
+              },
+            },
+            state.forgetAsk ? 'Confirmar: esquecer meus dados' : 'Não sou eu / esquecer meus dados neste aparelho',
+          ),
+        ),
     ),
   );
 }
@@ -1760,6 +1819,10 @@ async function tryResume(): Promise<void> {
   if (res.ok) {
     enterHall(res);
   } else if (res.code === 'SESSION_INVALID' || res.code === 'HALL_NOT_FOUND') {
+    if (res.code === 'HALL_NOT_FOUND') {
+      state.lastCode = '';
+      saveLastCode('');
+    }
     leaveToHome('Sua sessão anterior expirou. Entre em um salão novamente.');
     if (inviteCode) {
       state.code = inviteCode;

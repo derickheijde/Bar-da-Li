@@ -1121,3 +1121,10 @@ html[data-theme='neon'] .chess-clock.run { background: rgba(34,211,238,.18); col
 html[data-theme='neon'] .chess-rps, html[data-theme='neon'] .chess-color { background: #12122a; color: #e0e7ff; border-color: #22d3ee; box-shadow: 0 0 10px #22d3ee; }
 @media (max-width: 700px) { .chess-clock { font-size: 15px; padding: 2px 6px; } }
 .chess-ghost .pc { display:block; width:100%; height:100%; }
+
+/* ---- Lembrar o jogador ---- */
+.quick-return { margin-bottom: 14px; }
+.forget { margin-top: 4px; }
+.forget .link-btn { font-size: 13px; opacity: .75; margin-top: 4px; padding: 4px; }
+.forget .link-btn.danger { color: #b3261e; font-weight: 700; opacity: 1; }
+html[data-theme='neon'] .forget .link-btn.danger { color: #ff6b8b; }

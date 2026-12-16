@@ -120,3 +120,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 ## Xadrez v18 (relógio, Jo-Ken-Po, arrastar)
 - Motor: describes "Jo-Ken-Po e escolha da cor" e "relógio de torneio" em `chess.test.ts`. Servidor: opção de relógio em `rooms.test.ts`. Interface real: `run15` (48 verificações: botão de relógio, Jo-Ken-Po com empate, segredo da escolha, escolha da cor, relógios na tela, arrastar legal/ilegal/fora da vez/tabuleiro invertido).
+
+## Lembrar o jogador
+- Cliente: `profile.test.ts` (4 testes). Interface real: `run16` (9 verificações: 1ª visita, dados salvos, voltar ao salão, recarregar, esquecer com confirmação, salão inexistente).

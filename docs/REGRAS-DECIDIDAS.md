@@ -276,3 +276,9 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - **Relógio opcional**: o anfitrião liga/desliga `⏱️ Relógio` no lobby da mesa (como o Hardcore do UNO). Regras de torneio FIDE: 90 min iniciais, +30 s por lance feito desde o 1º, +30 min no 40º lance de cada jogador. Estourou o tempo: derrota (`timeout`), exceto se o adversário não tem material para dar mate (só rei, ou só um cavalo/bispo contra rei sozinho): empate (`timeoutdraw`). O servidor é quem conta o tempo (timer da bandeira); o cliente só mostra.
 - **Cores por Jo-Ken-Po**: antes de cada partida, pedra/papel/tesoura. A escolha é secreta (o rival só sabe que você já escolheu). Empate repete. O vencedor escolhe brancas ou marrons. Sem sorteio nem troca automática de lados. Sem tempo limite nessa fase; o relógio só começa quando a cor é escolhida.
 - **Mover**: clicar (peça → destino) ou arrastar (limite de 6 px; soltar em casa ilegal devolve a peça). Promoção abre a escolha também ao arrastar.
+
+## Lembrar o jogador (v19)
+- Fica só no navegador (localStorage): apelido (salvo ao digitar), personagem (salvo já na 1ª visita, não muda a cada recarga), visual clássico/neon, som e último salão.
+- Quem volta vê "Bem-vindo de volta, <apelido>!" e, se houver último salão, o botão "↩️ Voltar ao salão XXXXX". Se o salão não existe mais, aparece o erro e o atalho some.
+- Link de convite tem prioridade: com convite, não mostra o atalho do último salão.
+- "Não sou eu / esquecer meus dados neste aparelho" (2 toques) apaga apelido, personagem, último salão, visual, som e posições de janelas. A sessão do salão atual não é mexida.
