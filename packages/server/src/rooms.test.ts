@@ -429,7 +429,7 @@ describe('jogo da sala', () => {
 });
 
 describe('personagem e provocações', () => {
-  const look = { body: 'm', skin: 1, hairStyle: 2, hairColor: 3, outfitStyle: 4, outfitColor: 5 } as const;
+  const look = { body: 'm', skin: 1, hairStyle: 2, hairColor: 3, outfitStyle: 4, outfitColor: 5, hat: 3, hatColor: 2, drink: 1, snack: 4 } as const;
 
   it('guarda a aparência enviada ao criar/entrar; sem aparência, sorteia uma válida', () => {
     const rm = new RoomManager();

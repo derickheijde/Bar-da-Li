@@ -413,6 +413,7 @@ class HubScene extends Phaser.Scene {
         pose: live ? poseAt(live.kind, time - live.since, time + i * 700, ctx) : d.moving ? poseAt('walk', 0, time + i * 130, ctx) : restPose(ctx, time + i * 700),
         ctx,
         cards: seatedNow ? pl.cards : 0,
+        props: seatedNow,
         scale: CHAR_SCALE,
       });
       g.setAlpha(m.connected ? 1 : 0.45);

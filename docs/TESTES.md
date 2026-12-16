@@ -123,3 +123,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 ## Lembrar o jogador
 - Cliente: `profile.test.ts` (4 testes). Interface real: `run16` (9 verificações: 1ª visita, dados salvos, voltar ao salão, recarregar, esquecer com confirmação, salão inexistente).
+
+## Personalização (chapéu, copo, petisco)
+- Shared: `character.test.ts` (compatibilidade com personagem antigo, validação, sorteio). Servidor: fixture de aparência completa em `rooms.test.ts`. Interface real: `run17` (editor, cor do chapéu, gravação no navegador, sincronização com outro jogador, servidor recusa valor inválido).

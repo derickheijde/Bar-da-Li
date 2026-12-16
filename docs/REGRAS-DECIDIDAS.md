@@ -282,3 +282,9 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - Quem volta vê "Bem-vindo de volta, <apelido>!" e, se houver último salão, o botão "↩️ Voltar ao salão XXXXX". Se o salão não existe mais, aparece o erro e o atalho some.
 - Link de convite tem prioridade: com convite, não mostra o atalho do último salão.
 - "Não sou eu / esquecer meus dados neste aparelho" (2 toques) apaga apelido, personagem, último salão, visual, som e posições de janelas. A sessão do salão atual não é mexida.
+
+## Personalização do personagem (v20)
+- Novos itens no editor: **Chapéu** (nenhum, boné, cowboy, cartola, gorro, festa, coroa, panamá) com **cor do chapéu** (a coroa é sempre dourada), **Copo** (nenhum, chopp, caipirinha, refri, vinho, café) e **Petisco** (nenhum, batata frita, amendoim, coxinha, pizza, pipoca, azeitonas, cigarro no cinzeiro).
+- Chapéu aparece sempre. Copo (à direita) e petisco (à esquerda) ficam apoiados ao lado da cadeira, então só aparecem com o personagem sentado (mesa ou salão), não andando.
+- Puramente visual: não muda nenhuma regra. O servidor só valida os números (fora da lista = recusado).
+- Personagens guardados antes (sem esses campos) continuam válidos e ficam sem acessórios. O "🎲 Sortear" deixa metade dos acessórios vazios.

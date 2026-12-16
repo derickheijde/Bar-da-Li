@@ -14,6 +14,10 @@ export const OUTFIT_COLOR_NAMES = ['Vermelho', 'Laranja', 'Amarelo', 'Verde', 'T
 export const HAIR_STYLE_NAMES = ['Curto', 'Médio', 'Longo', 'Rabo de cavalo', 'Coque', 'Volumoso', 'Calvo', 'Careca'];
 export const OUTFIT_STYLE_NAMES = ['Camiseta', 'Manga longa', 'Jaqueta', 'Regata', 'Moletom'];
 
+export const HAT_NAMES = ['Sem chapéu', 'Boné', 'Cowboy', 'Cartola', 'Gorro', 'Festa', 'Coroa', 'Panamá'];
+export const DRINK_NAMES = ['Sem copo', 'Chopp', 'Caipirinha', 'Refri', 'Vinho', 'Café'];
+export const SNACK_NAMES = ['Sem petisco', 'Batata frita', 'Amendoim', 'Coxinha', 'Pizza', 'Pipoca', 'Azeitonas', 'Cigarro no cinzeiro'];
+
 const shade = (c: number, f: number): number => {
   const r = Math.max(0, Math.min(255, Math.round(((c >> 16) & 255) * f)));
   const g = Math.max(0, Math.min(255, Math.round(((c >> 8) & 255) * f)));
@@ -36,6 +40,8 @@ export interface DrawOpts {
   cardBack?: 'classic' | 'neon';
   /** Cartas jogadas ou cartas na mão aparecem na distância ctx.rest. */
   scale?: number;
+  /** Copo e petisco ao lado da cadeira. Padrão: sim; no salão, só quem está sentado. */
+  props?: boolean;
 }
 
 /** Ponto do mundo → coordenadas locais do personagem (a: frente, b: direita), relativas à cadeira. */
@@ -98,6 +104,127 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
 
   // sombra sob a cadeira
   ell(-1, 0, 27, 29, 0x000000, 0.22);
+
+  const glass = 0xdfe9ee;
+  /** Copo visto de cima, centrado em (ca, cb) do mundo local do personagem. */
+  const drawDrink = (kind: number, ca: number, cb: number): void => {
+    dot(ca, cb, 10.5, 0x000000, 0.18); // sombra
+    dot(ca, cb, 9.2, 0xd8c7a0); // descanso de copo
+    switch (kind) {
+      case 1: // chopp: caneca com alça, cerveja e colarinho
+        ell(ca, cb + 8, 3.4, 2.4, glass, 0.95);
+        dot(ca, cb, 7.2, glass, 0.95);
+        dot(ca, cb, 6, 0xe8a317);
+        dot(ca, cb, 4.4, 0xfffbe8);
+        dot(ca - 1.4, cb - 1.6, 1.3, 0xffffff, 0.9);
+        dot(ca + 1.6, cb + 1.4, 1.1, 0xf6e6b0, 0.9);
+        break;
+      case 2: // caipirinha: limão e gelo
+        dot(ca, cb, 7.2, glass, 0.95);
+        dot(ca, cb, 6, 0xdff0b4, 0.95);
+        dot(ca - 0.5, cb + 0.5, 3.8, 0x5aa832);
+        dot(ca - 0.5, cb + 0.5, 3, 0xd7ec8a);
+        seg(ca - 0.5, cb + 0.5, ca - 0.5, cb + 3.4, 0.7, 0x5aa832);
+        seg(ca - 3, cb - 1.2, ca + 2, cb + 2.2, 0.7, 0x5aa832);
+        poly([[ca + 2, cb - 4.6], [ca + 2, cb - 2], [ca + 4.5, cb - 2], [ca + 4.5, cb - 4.6]], 0xffffff, 0.85);
+        poly([[ca - 4.5, cb + 2.2], [ca - 4.5, cb + 4.4], [ca - 2.2, cb + 4.4], [ca - 2.2, cb + 2.2]], 0xffffff, 0.8);
+        break;
+      case 3: // refrigerante com canudo
+        dot(ca, cb, 7.2, glass, 0.95);
+        dot(ca, cb, 6, 0x3b1d0e);
+        dot(ca - 1.6, cb + 1.8, 1.1, 0x7a4a2a, 0.9);
+        dot(ca + 1.8, cb - 1.4, 0.9, 0x7a4a2a, 0.9);
+        seg(ca + 1, cb - 1, ca - 8, cb + 4.2, 1.8, 0xe23b3b);
+        seg(ca - 3, cb + 1.3, ca - 6, cb + 3, 1.8, 0xffffff);
+        break;
+      case 4: // vinho
+        dot(ca, cb, 6.8, glass, 0.75);
+        dot(ca, cb, 5.5, 0x7a1230);
+        dot(ca - 1.8, cb - 1.8, 1.7, 0xd4607f, 0.7);
+        break;
+      default: // café: pires, xícara e alça
+        dot(ca, cb, 9, 0xffffff);
+        ell(ca, cb + 7.4, 3, 2.2, 0xf1f1ee);
+        dot(ca, cb, 6.6, 0xf1f1ee);
+        dot(ca, cb, 5.2, 0x3a2010);
+        dot(ca - 1.4, cb - 1.4, 1.2, 0x7a5030, 0.8);
+        break;
+    }
+  };
+  /** Petisco visto de cima, centrado em (ca, cb). */
+  const drawSnack = (kind: number, ca: number, cb: number): void => {
+    dot(ca, cb, 11.5, 0x000000, 0.18); // sombra
+    switch (kind) {
+      case 1: // porção de batata frita no cesto
+        poly([[ca - 8, cb - 7], [ca - 8, cb + 7], [ca + 8, cb + 7], [ca + 8, cb - 7]], 0xb8321f);
+        poly([[ca - 7, cb - 6], [ca - 7, cb + 6], [ca + 7, cb + 6], [ca + 7, cb - 6]], 0xd94a30);
+        for (let k = -4; k <= 4; k++) seg(ca - 6 + (k % 2) * 1.2, cb + k * 1.4, ca + 6 - ((k + 1) % 2) * 1.4, cb + k * 1.4 + (k % 3) * 0.5, 1.5, k % 2 ? 0xf6cf45 : 0xe8b832);
+        break;
+      case 2: // amendoim no pote
+        dot(ca, cb, 9, 0x6e4620);
+        dot(ca, cb, 7.8, 0xd7b98a);
+        for (const [pa, pb] of [[-3, -3], [2, -4], [-4, 1], [1, 0.5], [4, 3], [-1, 4], [3.5, -0.5]] as Array<[number, number]>) {
+          ell(ca + pa, cb + pb, 2.2, 1.4, 0xb98240, 1, pa);
+          ell(ca + pa - 0.4, cb + pb - 0.3, 1, 0.6, 0xd8a863, 0.8, pa);
+        }
+        break;
+      case 3: // duas coxinhas no guardanapo
+        poly([[ca - 8.5, cb - 8.5], [ca - 8.5, cb + 8.5], [ca + 8.5, cb + 8.5], [ca + 8.5, cb - 8.5]], 0xfdfaf0);
+        for (const sgn of [-1, 1]) {
+          ell(ca, cb + sgn * 3.6, 4.6, 2.9, 0xc27a22, 1, 0.12 * sgn);
+          ell(ca - 0.5, cb + sgn * 3.6, 3.6, 2.1, 0xe5a53a, 1, 0.12 * sgn);
+          ell(ca - 1.3, cb + sgn * 3.2, 1.4, 0.8, 0xfbe3a0, 0.8);
+        }
+        break;
+      case 4: // fatia de pizza
+        poly([[ca - 8, cb - 7], [ca - 8, cb + 7], [ca + 9, cb]], 0xf2c14e);
+        poly([[ca - 8, cb - 7], [ca - 8, cb + 7], [ca - 6, cb + 7], [ca - 6, cb - 7]], 0xc98a3d); // borda
+        dot(ca - 1, cb - 2.5, 1.9, 0xc23b2b);
+        dot(ca + 2.5, cb + 0.6, 1.7, 0xc23b2b);
+        dot(ca - 2.5, cb + 3, 1.6, 0xc23b2b);
+        dot(ca - 0.5, cb + 0.4, 0.9, 0x3f9b57);
+        break;
+      case 5: // pipoca no balde listrado
+        dot(ca, cb, 9, 0xb8321f);
+        dot(ca, cb, 7.6, 0xfdfaf0);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          seg(ca + Math.cos(ang) * 2, cb + Math.sin(ang) * 2, ca + Math.cos(ang) * 7.6, cb + Math.sin(ang) * 7.6, 1.6, 0xd94a30);
+        }
+        for (const [pa, pb, r] of [[-2.5, -2, 2.2], [2, -3, 2], [-1, 2.8, 2.2], [3, 2, 1.9], [0, -0.2, 2.4], [-4, 0.5, 1.7]] as Array<[number, number, number]>) {
+          dot(ca + pa, cb + pb, r, 0xfff5d6);
+          dot(ca + pa + 0.6, cb + pb + 0.5, r * 0.45, 0xf4d77a);
+        }
+        break;
+      case 6: // azeitonas no pote
+        dot(ca, cb, 9, 0xe9e2cf);
+        dot(ca, cb, 7.6, 0xf7f3e6);
+        for (const [pa, pb] of [[-3, -2.5], [2.5, -3], [-1, 2.5], [3, 2.2], [0, -0.3]] as Array<[number, number]>) {
+          dot(ca + pa, cb + pb, 2.4, 0x5b7a2a);
+          dot(ca + pa - 0.4, cb + pb - 0.4, 0.9, 0x9bbd55, 0.8);
+          dot(ca + pa + 0.5, cb + pb + 0.5, 0.8, 0xd13a3a);
+        }
+        break;
+      default: // cigarro aceso no cinzeiro de vidro, com fumaça
+        dot(ca, cb, 9.6, 0x9fb4bd);
+        dot(ca, cb, 8.4, 0xc9d8de);
+        dot(ca, cb, 6.6, 0x8a9ba3);
+        for (const [pa, pb, r] of [[2.5, -2, 1.5], [3.5, 1, 1.2], [1, 2.5, 1.3]] as Array<[number, number, number]>) dot(ca + pa, cb + pb, r, 0x5d5d5d, 0.9); // cinzas
+        poly([[ca - 1.6, cb - 12], [ca - 1.6, cb - 8.4], [ca + 1.6, cb - 8.4], [ca + 1.6, cb - 12]], 0xc9d8de); // apoio do cinzeiro
+        seg(ca + 7, cb - 8.5, ca - 2.5, cb + 3.2, 2.6, 0xf4f1e6); // cigarro
+        seg(ca + 7, cb - 8.5, ca + 4.6, cb - 5.7, 2.6, 0xd89a45); // filtro
+        dot(ca - 3, cb + 3.8, 1.6, 0xff6a1f); // brasa
+        dot(ca - 3, cb + 3.8, 0.8, 0xffd23f);
+        for (let k = 0; k < 4; k++) dot(ca - 6 - k * 2.4, cb + 5 + Math.sin(k * 1.6) * 2.2, 1.5 + k * 0.5, 0xe8eef0, 0.5 - k * 0.1); // fumaça
+        break;
+    }
+  };
+
+  // copo (à direita) e petisco (à esquerda), apoiados ao lado da cadeira
+  if (o.props !== false) {
+    if (look.drink > 0) drawDrink(look.drink, 3, 41);
+    if (look.snack > 0) drawSnack(look.snack, 3, -41);
+  }
 
   // capuz do moletom (atrás do pescoço)
   if (style === 4) {
@@ -308,6 +435,80 @@ export function drawCharacter(p: Painter, look: Appearance, o: DrawOpts): void {
       break;
   }
   if (look.hairStyle < 6) hd(-4, -3, 3, shade(hair, 1.35), 0.35); // brilho
+
+  // chapéu (por cima do cabelo)
+  if (look.hat > 0) {
+    const hc = OUTFIT_COLORS[look.hatColor % OUTFIT_COLORS.length]!;
+    switch (look.hat) {
+      case 1: // boné: copa, botão e aba para a frente
+        he(headR + 3, 0, 6.5, 9, shade(hc, 0.72));
+        he(headR + 3.4, 0, 5, 7.2, shade(hc, 0.88));
+        hd(-0.5, 0, headR + 0.9, hc);
+        hd(-0.5, 0, headR - 1.6, shade(hc, 1.12), 0.7);
+        for (const k of [-1, 0, 1]) he(-0.5, k * 5.2, headR - 1, 0.4, shade(hc, 0.75), 0.6);
+        hd(-0.5, 0, 1.5, shade(hc, 0.7));
+        break;
+      case 2: // cowboy: aba larga virada nas pontas e vinco na copa
+        he(0, 0, headR + 8.5, headR + 10, shade(hc, 0.7));
+        he(0, 0, headR + 7, headR + 8.4, shade(hc, 0.9));
+        he(0, -headR - 6, 3, 4, shade(hc, 0.78), 0.9);
+        he(0, headR + 6, 3, 4, shade(hc, 0.78), 0.9);
+        hd(0, 0, headR - 1, shade(hc, 0.62));
+        hd(0, 0, headR - 2.3, hc);
+        he(0, 0, headR - 4, 2.1, shade(hc, 0.72));
+        break;
+      case 3: // cartola: aba redonda, fita colorida e topo
+        hd(0, 0, headR + 5.2, 0x17171c);
+        hd(0, 0, headR + 3.6, 0x24242b);
+        hd(0, 0, headR - 0.2, hc);
+        hd(0, 0, headR - 1.6, 0x2a2a32);
+        hd(0, 0, headR - 3.4, 0x34343d);
+        hd(-2.6, -2.6, 2.4, 0xffffff, 0.2);
+        break;
+      case 4: // gorro: barra dobrada e pompom
+        hd(0, 0, headR + 1.9, shade(hc, 0.72));
+        hd(0, 0, headR + 0.2, hc);
+        for (let k = 0; k < 9; k++) {
+          const ang = (k / 9) * Math.PI * 2;
+          hd(Math.cos(ang) * (headR - 0.8), Math.sin(ang) * (headR - 0.8), 1.1, shade(hc, 0.82), 0.8);
+        }
+        hd(0, 0, headR - 3.4, shade(hc, 1.12));
+        hd(0, 0, 4.6, shade(0xf4f1e6, 0.85));
+        hd(0, 0, 3.8, 0xf4f1e6);
+        hd(-1, -1, 1.2, 0xffffff, 0.8);
+        break;
+      case 5: { // chapéu de festa (visto de cima): listras em círculos e bolota no topo
+        hd(-1, 0, headR - 1.6, hc);
+        hd(-1, 0, headR - 4.2, 0xf4f1e6);
+        hd(-1, 0, headR - 6.4, hc);
+        hd(-1, 0, 2.2, 0xf4f1e6);
+        hd(-1, 0, 1.2, 0xffd23f);
+        const dots: Array<[number, number, number]> = [[5, -6, 0xffd23f], [-6, 5, 0x38bdf8], [6, 6, 0xff3b6b], [-5, -7, 0x34f5a0]];
+        for (const [da, db, col] of dots) hd(da, db, 1.1, col);
+        break;
+      }
+      case 6: { // coroa dourada: aro com pontas e joias (o cabelo aparece lá dentro)
+        hd(0, 0, headR + 0.9, 0xb8860b);
+        hd(0, 0, headR - 0.2, 0xf0c13a);
+        hd(0, 0, headR - 2.6, look.hairStyle >= 6 ? skin : hair);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+          const ra = Math.cos(ang) * (headR + 1.6);
+          const rb = Math.sin(ang) * (headR + 1.6);
+          hd(ra, rb, 2.2, 0xf0c13a);
+          hd(ra, rb, 1, k % 2 ? 0x3b6fd6 : 0xd1443a);
+        }
+        break;
+      }
+      default: // panamá: aba de palha, copa e fita colorida
+        he(0, 0, headR + 5.5, headR + 7, 0xcdb784);
+        he(0, 0, headR + 4.2, headR + 5.6, 0xe9d8a6);
+        hd(0, 0, headR - 0.6, hc);
+        hd(0, 0, headR - 2, 0xf1e2b2);
+        he(0, 0, headR - 4, 2, 0xd8c58e);
+        break;
+    }
+  }
 }
 
 /** Desenha só o personagem, sentado de frente para cima (usado no editor e nas listas). */

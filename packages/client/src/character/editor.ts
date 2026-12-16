@@ -2,7 +2,10 @@ import { BODIES, LOOK_COUNTS, randomAppearance } from '@boteco/shared';
 import type { Appearance } from '@boteco/shared';
 import { h } from '../dom.ts';
 import {
+  DRINK_NAMES,
   HAIR_COLORS,
+  HAT_NAMES,
+  SNACK_NAMES,
   HAIR_COLOR_NAMES,
   HAIR_STYLE_NAMES,
   OUTFIT_COLORS,
@@ -116,6 +119,10 @@ export function characterEditor(look: Appearance, onChange: (next: Appearance) =
       swatches('Cor do cabelo', HAIR_COLORS, HAIR_COLOR_NAMES, look.hairColor, (i) => set({ hairColor: i })),
       choices('Roupa', OUTFIT_STYLE_NAMES, look.outfitStyle, (i) => set({ outfitStyle: i })),
       swatches('Cor da roupa', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.outfitColor, (i) => set({ outfitColor: i })),
+      choices('Chapéu', HAT_NAMES, look.hat, (i) => set({ hat: i })),
+      look.hat > 0 && look.hat !== 6 && swatches('Cor do chapéu', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.hatColor, (i) => set({ hatColor: i })),
+      choices('Copo', DRINK_NAMES, look.drink, (i) => set({ drink: i })),
+      choices('Petisco', SNACK_NAMES, look.snack, (i) => set({ snack: i })),
     ),
   );
 }

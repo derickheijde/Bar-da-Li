@@ -13,6 +13,12 @@ export const LOOK_COUNTS = {
   hairColor: 8,
   outfitStyle: 5,
   outfitColor: 8,
+  /** 0 = sem chapéu. */
+  hat: 8,
+  hatColor: 8,
+  /** 0 = sem copo / sem petisco (ficam ao lado da cadeira). */
+  drink: 6,
+  snack: 8,
 } as const;
 
 export interface Appearance {
@@ -22,9 +28,13 @@ export interface Appearance {
   hairColor: number;
   outfitStyle: number;
   outfitColor: number;
+  hat: number;
+  hatColor: number;
+  drink: number;
+  snack: number;
 }
 
-export const DEFAULT_LOOK: Appearance = { body: 'f', skin: 2, hairStyle: 0, hairColor: 1, outfitStyle: 0, outfitColor: 0 };
+export const DEFAULT_LOOK: Appearance = { body: 'f', skin: 2, hairStyle: 0, hairColor: 1, outfitStyle: 0, outfitColor: 0, hat: 0, hatColor: 0, drink: 0, snack: 0 };
 
 const inRange = (v: unknown, n: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n;
 
@@ -38,6 +48,13 @@ export function parseAppearance(raw: unknown): Appearance | null {
   if (!inRange(r.hairColor, LOOK_COUNTS.hairColor)) return null;
   if (!inRange(r.outfitStyle, LOOK_COUNTS.outfitStyle)) return null;
   if (!inRange(r.outfitColor, LOOK_COUNTS.outfitColor)) return null;
+  // Personagens guardados antes dos acessórios não têm esses campos: valem "nenhum". Se vierem, têm que ser válidos.
+  const opt = (v: unknown, n: number): number | null => (v === undefined ? 0 : inRange(v, n) ? v : null);
+  const hat = opt(r.hat, LOOK_COUNTS.hat);
+  const hatColor = opt(r.hatColor, LOOK_COUNTS.hatColor);
+  const drink = opt(r.drink, LOOK_COUNTS.drink);
+  const snack = opt(r.snack, LOOK_COUNTS.snack);
+  if (hat === null || hatColor === null || drink === null || snack === null) return null;
   return {
     body: r.body,
     skin: r.skin,
@@ -45,6 +62,10 @@ export function parseAppearance(raw: unknown): Appearance | null {
     hairColor: r.hairColor,
     outfitStyle: r.outfitStyle,
     outfitColor: r.outfitColor,
+    hat,
+    hatColor,
+    drink,
+    snack,
   };
 }
 
@@ -58,6 +79,11 @@ export function randomAppearance(rand: () => number = Math.random): Appearance {
     hairColor: pick(LOOK_COUNTS.hairColor),
     outfitStyle: pick(LOOK_COUNTS.outfitStyle),
     outfitColor: pick(LOOK_COUNTS.outfitColor),
+    // Acessórios: metade das vezes sem nada, para o sorteio não vir sempre carregado.
+    hat: rand() < 0.5 ? 0 : pick(LOOK_COUNTS.hat),
+    hatColor: pick(LOOK_COUNTS.hatColor),
+    drink: rand() < 0.5 ? 0 : pick(LOOK_COUNTS.drink),
+    snack: rand() < 0.5 ? 0 : pick(LOOK_COUNTS.snack),
   };
 }
 
