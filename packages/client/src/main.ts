@@ -15,7 +15,7 @@ import {
   isWildKind,
   normalizeRoomCode,
 } from '@boteco/shared';
-import type { Appearance, Card, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
+import type { Appearance, Card, ChessClockMode, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
@@ -45,7 +45,7 @@ import { HubController } from './hub/index.ts';
 import { PresTableController } from './presidente/index.ts';
 import { pruneIds } from './presidente/cards.ts';
 import { presScreen } from './presidente/screen.ts';
-import { chessScreen } from './chess/screen.ts';
+import { chessScreen, formatClock } from './chess/screen.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
@@ -86,6 +86,7 @@ const state = {
   chessSel: null as number | null,
   chessPromo: null as { from: number; to: number } | null,
   chessResign: false,
+  chessClockAt: 0,
   /** Cartas escolhidas para a jogada, na ordem, e as cores dos coringas. */
   selection: emptySelection() as SelectionState,
   /** Fim (Date.now) de cada janela de denúncia de UNO, por jogador; o servidor manda o tempo restante. */
@@ -434,6 +435,15 @@ async function setRoomMode(mode: GameMode): Promise<void> {
   render();
 }
 
+async function setRoomClock(clock: ChessClockMode): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  const res = await api.setClock(clock);
+  state.busy = false;
+  if (!res.ok) setError(res.message);
+  render();
+}
+
 async function removeOffline(playerId: string): Promise<void> {
   await gameAction(() => api.remove(playerId), false);
 }
@@ -684,7 +694,7 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
   return h(
     'section',
     { class: 'card table-panel' },
-    h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`, room.gameId === 'uno' && room.mode === 'hardcore' && h('span', { class: 'badge hc-badge' }, '🕵️ Hardcore')),
+    h('h2', {}, `Mesa ${number} — ${GAME_TITLES[room.gameId].name}`, room.gameId === 'uno' && room.mode === 'hardcore' && h('span', { class: 'badge hc-badge' }, '🕵️ Hardcore'), room.gameId === 'xadrez' && room.clock === 'classic' && h('span', { class: 'badge hc-badge' }, '⏱️ Relógio')),
     h('p', { class: 'muted small tip' }, 'Quem estiver no salão pode sentar nesta mesa tocando nela.'),
     h('h3', {}, 'Jogadores ', h('span', { class: 'count' }, `${count}/${room.maxPlayers}`)),
     h('ul', { class: 'players' }, ...room.players.map((p) => playerRow(room, p, p.id === me))),
@@ -717,6 +727,19 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
                   onClick: () => void setRoomMode(room.mode === 'hardcore' ? 'standard' : 'hardcore'),
                 },
                 '🕵️ Hardcore',
+              ),
+            room.gameId === 'xadrez' &&
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: `secondary hc-toggle clock-toggle${room.clock === 'classic' ? ' on' : ''}`,
+                  'aria-pressed': String(room.clock === 'classic'),
+                  title: 'Relógio de torneio: 90 min + 30 s por lance, mais 30 min no 40º lance.',
+                  disabled: state.busy,
+                  onClick: () => void setRoomClock(room.clock === 'classic' ? 'none' : 'classic'),
+                },
+                '⏱️ Relógio',
               ),
           ),
           startHint && h('p', { class: 'muted small center' }, startHint),
@@ -1462,6 +1485,7 @@ function resetChess(): void {
   state.chessSel = null;
   state.chessPromo = null;
   state.chessResign = false;
+  state.chessClockAt = 0;
 }
 
 /** Clique numa casa: seleciona uma peça sua, move para um destino legal (abrindo a promoção se preciso) ou desmarca. */
@@ -1470,20 +1494,27 @@ function chessSquare(square: number): void {
   if (!view || view.phase !== 'playing' || view.turn !== view.yourColor || state.busy) return;
   const targets = state.chessSel !== null ? (view.legal[state.chessSel] ?? []) : [];
   if (state.chessSel !== null && targets.includes(square)) {
-    const piece = view.board[state.chessSel];
-    const lastRank = view.yourColor === 'w' ? 7 : 0;
-    if (piece && piece.toLowerCase() === 'p' && square >> 3 === lastRank) {
-      state.chessPromo = { from: state.chessSel, to: square };
-      render();
-      return;
-    }
-    const from = state.chessSel;
-    state.chessSel = null;
-    void chessAct({ type: 'move', from, to: square });
+    chessTryMove(state.chessSel, square);
     return;
   }
   state.chessSel = view.legal[square] && state.chessSel !== square ? square : null;
   render();
+}
+
+/** Executa um lance já validado como legal pelo destino: abre a promoção ou envia ao servidor. */
+function chessTryMove(from: number, to: number): void {
+  const view = state.chess;
+  if (!view || view.phase !== 'playing' || view.turn !== view.yourColor || state.busy) return;
+  const piece = view.board[from];
+  const lastRank = view.yourColor === 'w' ? 7 : 0;
+  if (piece && piece.toLowerCase() === 'p' && to >> 3 === lastRank) {
+    state.chessSel = from;
+    state.chessPromo = { from, to };
+    render();
+    return;
+  }
+  state.chessSel = null;
+  void chessAct({ type: 'move', from, to });
 }
 
 async function chessAct(action: ChessInput): Promise<void> {
@@ -1509,6 +1540,15 @@ function chessGameScreen(room: RoomView, view: ChessView): HTMLElement {
     confirmResign: state.chessResign,
     busy: state.busy,
     extra: [rulebookButton('xadrez')],
+    clockAt: state.chessClockAt,
+    onRps: (choice) => void chessAct({ type: 'rps_pick', choice }),
+    onChooseColor: (color) => void chessAct({ type: 'choose_color', color }),
+    onDragStart: (from) => {
+      state.chessSel = from;
+      render();
+    },
+    onDrop: (from, to) => chessTryMove(from, to),
+    onDragCancel: () => render(),
     onSquare: chessSquare,
     onPromote: (piece) => {
       const p = state.chessPromo;
@@ -1654,7 +1694,8 @@ function loadingScreen(): HTMLElement {
 let pressedAt = 0;
 let renderPending = false;
 const PRESS_MAX_MS = 1500; // se a soltura se perder (soltou fora da janela), não trava a tela
-document.addEventListener('pointerdown', () => { pressedAt = Date.now(); }, true);
+// O tabuleiro de xadrez cuida do próprio clique/arrasto (ponteiro na janela), então não adia redesenhos.
+document.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement | null)?.closest?.('.chess-board')) return; pressedAt = Date.now(); }, true);
 const released = (): void => {
   pressedAt = 0;
   if (renderPending) setTimeout(() => { if (renderPending && pressedAt === 0) render(); }, 0); // depois do "click"
@@ -1788,6 +1829,7 @@ socket.on('chess:state', (view) => {
     else playSfx(view.lastMoveKind === 'capture' || view.lastMoveKind === 'promotion' ? 'chessCapture' : 'chessMove');
   } else if (prev && prev.phase !== 'finished' && view.phase === 'finished') playSfx('chessEnd');
   state.chess = view;
+  state.chessClockAt = Date.now();
   // Seleção só vale na sua vez e se a peça ainda pode mexer.
   if (state.chessSel !== null && !view.legal[state.chessSel]) state.chessSel = null;
   if (view.phase !== 'playing' || view.turn !== view.yourColor) state.chessPromo = null;
@@ -1855,6 +1897,11 @@ socket.on('connect_error', () => {
 setInterval(() => {
   for (const el of document.querySelectorAll<HTMLElement>('.countdown')) {
     el.textContent = secondsLeft(Number(el.dataset.deadline));
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('.chess-clock[data-run="1"]')) {
+    const left = Number(el.dataset.ms) - (Date.now() - Number(el.dataset.at));
+    el.textContent = formatClock(left);
+    el.classList.toggle('low', left < 60_000);
   }
   for (const el of document.querySelectorAll<HTMLButtonElement>('button[data-enable-at]')) syncRemoveButton(el);
 }, 200);

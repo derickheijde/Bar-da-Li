@@ -34,9 +34,11 @@ import {
   getChessView,
   getPlayerView,
   getPresView,
+  msUntilFlag,
   removeChessPlayer,
   removePlayer,
   removePresPlayer,
+  tickChess,
 } from '@boteco/engine';
 import type { ChessState, GameState, PresState } from '@boteco/engine';
 import { HallManager } from './hall.ts';
@@ -67,8 +69,8 @@ const chessGames = new Map<string, ChessState>();
 const media = new MediaManager({ fetchTitle: youtubeTitle });
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
 const lastWinners = new Map<string, string>();
-/** Quem jogou de brancas na última partida de xadrez de cada sala (para inverter os lados). */
-const chessWhite = new Map<string, string>();
+/** Temporizadores da bandeira do relógio de xadrez (um por sala). */
+const chessFlags = new Map<string, ReturnType<typeof setTimeout>>();
 /** Relógio das janelas de UNO (3 s): só o servidor mede o tempo. */
 const unoClock = new UnoClock();
 /** Modo Hardcore: prazo para responder/escolher numa oferta de passar carta (5 s) e para devolver a carta recebida (3 s). */
@@ -308,12 +310,30 @@ function sendChessTo(socketId: string | null, game: ChessState, playerId: string
   if (view) io.to(socketId).emit('chess:state', view);
 }
 
+/** Agenda o instante em que a bandeira do lado da vez cai (o servidor é quem manda no relógio). */
+function scheduleChessFlag(room: RoomRecord, game: ChessState): void {
+  const old = chessFlags.get(room.code);
+  if (old) clearTimeout(old);
+  chessFlags.delete(room.code);
+  const left = msUntilFlag(game, Date.now());
+  if (left === null) return;
+  const timer = setTimeout(() => {
+    chessFlags.delete(room.code);
+    const g = chessGames.get(room.code);
+    if (!g || g !== game) return;
+    tickChess(g, Date.now());
+    if ((g.phase as string) === 'finished' || msUntilFlag(g, Date.now()) !== null) settleChess(room);
+  }, left + 25);
+  chessFlags.set(room.code, timer);
+}
+
 /** Depois de QUALQUER mudança no xadrez: registra o fim da partida e envia as visões. */
 function settleChess(room: RoomRecord): void {
   const game = chessGames.get(room.code);
   if (!game) return;
   const wasPlaying = room.status === 'playing';
   if (game.phase === 'finished') rooms.markFinished(room);
+  scheduleChessFlag(room, game);
   if (wasPlaying && room.status !== 'playing') broadcast(room);
   for (const p of room.players) if (!p.abandoned) sendChessTo(p.socketId, game, p.id);
 }
@@ -329,10 +349,10 @@ function dropGame(code: string, forgetWinner = true): void {
   games.delete(code);
   presGames.delete(code);
   chessGames.delete(code);
-  if (forgetWinner) {
-    lastWinners.delete(code);
-    chessWhite.delete(code);
-  }
+  const flag = chessFlags.get(code);
+  if (flag) clearTimeout(flag);
+  chessFlags.delete(code);
+  if (forgetWinner) lastWinners.delete(code);
   unoClock.clearRoom(code);
   hcOfferClock.clearRoom(code);
   hcBackClock.clearRoom(code);
@@ -797,12 +817,9 @@ io.on('connection', (socket: GameSocket) => {
       const seated = room.players.filter((p) => !p.abandoned).map((p) => p.id);
       const firstPlayerId = lastWinners.get(room.code) ?? null;
       if (room.gameId === 'xadrez') {
-        // Cores: sorteadas na 1ª partida; em "Jogar novamente" os lados se invertem.
+        // Jo-Ken-Po decide quem escolhe a cor; o relógio (se houver) só corre depois disso.
         const [a, b] = seated as [string, string];
-        const last = chessWhite.get(room.code);
-        const whiteId = last && (last === a || last === b) ? (last === a ? b : a) : Math.random() < 0.5 ? a : b;
-        chessWhite.set(room.code, whiteId);
-        chessGames.set(room.code, createChess(whiteId, whiteId === a ? b : a));
+        chessGames.set(room.code, createChess(a, b, { rps: true, clock: room.clock === 'classic' }));
       } else if (room.gameId === 'presidente') {
         presGames.set(room.code, createPresidente(seated, { firstPlayerId }));
       } else {
@@ -914,6 +931,18 @@ io.on('connection', (socket: GameSocket) => {
   );
 
   /** Modo Hardcore: roubos e denúncias. A denúncia ainda vale na tela de vitória. */
+  socket.on(
+    'room:clock',
+    guard((payload: { clock?: unknown }, ack: unknown) => {
+      const token = tokenOf(socket);
+      if (!token) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const res = rooms.setClock(token, payload?.clock);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      broadcast(res.value.room);
+    }),
+  );
+
   socket.on(
     'game:hc',
     guard((payload: Record<string, unknown>, ack: unknown) => {

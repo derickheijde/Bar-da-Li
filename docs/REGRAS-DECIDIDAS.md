@@ -271,3 +271,8 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - Oferta de empate: um por vez; cai se o adversário jogar sem responder; oferecer de volta equivale a aceitar.
 - Visual: tabuleiro HTML/SVG. Clássico = casas claras e marrons, peças brancas e marrons; Neon = peças com contorno luminoso (ciano × magenta), casas azul-marinho.
 - Mover: tocar na peça (lances possíveis marcados) e no destino. Arrastar não está implementado.
+
+## Xadrez do Bar (v18)
+- **Relógio opcional**: o anfitrião liga/desliga `⏱️ Relógio` no lobby da mesa (como o Hardcore do UNO). Regras de torneio FIDE: 90 min iniciais, +30 s por lance feito desde o 1º, +30 min no 40º lance de cada jogador. Estourou o tempo: derrota (`timeout`), exceto se o adversário não tem material para dar mate (só rei, ou só um cavalo/bispo contra rei sozinho): empate (`timeoutdraw`). O servidor é quem conta o tempo (timer da bandeira); o cliente só mostra.
+- **Cores por Jo-Ken-Po**: antes de cada partida, pedra/papel/tesoura. A escolha é secreta (o rival só sabe que você já escolheu). Empate repete. O vencedor escolhe brancas ou marrons. Sem sorteio nem troca automática de lados. Sem tempo limite nessa fase; o relógio só começa quando a cor é escolhida.
+- **Mover**: clicar (peça → destino) ou arrastar (limite de 6 px; soltar em casa ilegal devolve a peça). Promoção abre a escolha também ao arrastar.

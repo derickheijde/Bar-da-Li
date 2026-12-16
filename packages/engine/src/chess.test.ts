@@ -9,10 +9,12 @@ import {
   getChessView,
   insufficientMaterial,
   legalMoves,
+  msUntilFlag,
   parseFen,
   perft,
   removeChessPlayer,
   startPosition,
+  tickChess,
   toFen,
   toSan,
 } from './chess.ts';
@@ -285,3 +287,120 @@ describe('xadrez: partidas aleatórias (invariantes)', () => {
     }
   });
 });
+
+describe('xadrez: Jo-Ken-Po e escolha da cor', () => {
+  const rps = (s: ChessState, who: string, choice: 'rock' | 'paper' | 'scissors') =>
+    applyChessAction(s, who, { type: 'rps_pick', actionId: id(), choice });
+
+  it('só dá para jogar depois do Jo-Ken-Po; empate repete a rodada; vencedor escolhe a cor', () => {
+    const s = createChess('A', 'B', { rps: true });
+    assert.equal(s.phase, 'setup');
+    bad(move(s, 'W' as never, 'e2', 'e4'), 'INVALID_INPUT');
+    bad(applyChessAction(s, 'A', { type: 'move', actionId: id(), from: 12, to: 28 }), 'WRONG_STATE');
+    ok(rps(s, 'A', 'rock'));
+    bad(rps(s, 'A', 'paper'), 'INVALID_PLAY'); // não dá para trocar
+    assert.equal(getChessView(s, 'B')!.setup!.opponentPicked, true);
+    assert.equal(getChessView(s, 'B')!.setup!.lastRound, null); // jogada de A segue secreta
+    ok(rps(s, 'B', 'rock')); // empate
+    assert.equal(s.setup!.stage, 'rps');
+    assert.equal(s.setup!.lastRound!.winnerId, null);
+    assert.deepEqual(s.setup!.picks, {});
+    ok(rps(s, 'A', 'paper'));
+    ok(rps(s, 'B', 'rock')); // papel vence pedra: A vence
+    assert.equal(s.setup!.stage, 'choose');
+    assert.equal(s.setup!.winnerId, 'A');
+    bad(applyChessAction(s, 'B', { type: 'choose_color', actionId: id(), color: 'w' }), 'NOT_YOUR_TURN');
+    ok(applyChessAction(s, 'A', { type: 'choose_color', actionId: id(), color: 'b' }));
+    assert.equal(s.phase, 'playing');
+    assert.equal(s.blackId, 'A');
+    assert.equal(s.whiteId, 'B');
+    bad(rps(s, 'A', 'rock'), 'WRONG_STATE');
+    ok(applyChessAction(s, 'B', { type: 'move', actionId: id(), from: 12, to: 28 }));
+  });
+
+  it('tesoura vence papel, pedra vence tesoura', () => {
+    for (const [a, b, winner] of [['scissors', 'paper', 'A'], ['rock', 'scissors', 'A'], ['paper', 'scissors', 'B']] as const) {
+      const s = createChess('A', 'B', { rps: true });
+      rps(s, 'A', a);
+      rps(s, 'B', b);
+      assert.equal(s.setup!.winnerId, winner);
+    }
+  });
+
+  it('abandono durante o Jo-Ken-Po encerra a partida', () => {
+    const s = createChess('A', 'B', { rps: true });
+    removeChessPlayer(s, 'A');
+    assert.deepEqual(s.result, { winnerId: 'B', reason: 'abandon' });
+  });
+});
+
+describe('xadrez: relógio de torneio', () => {
+  const T0 = 1_000_000;
+  const mvAt = (s: ChessState, who: 'W' | 'B', from: string, to: string, at: number) =>
+    applyChessAction(s, who, { type: 'move', actionId: id(), from: sqOf(from), to: sqOf(to) }, at);
+
+  it('começa com 90 min, desconta o tempo gasto e soma 30 s por lance', () => {
+    const s = createChess('W', 'B', { clock: true, now: T0 });
+    assert.equal(s.clock!.wMs, 90 * 60_000);
+    ok(mvAt(s, 'W', 'e2', 'e4', T0 + 10_000)); // gastou 10 s, ganha 30 s
+    assert.equal(s.clock!.wMs, 90 * 60_000 - 10_000 + 30_000);
+    assert.equal(s.clock!.bMs, 90 * 60_000);
+    ok(mvAt(s, 'B', 'e7', 'e5', T0 + 25_000)); // pretas gastaram 15 s
+    assert.equal(s.clock!.bMs, 90 * 60_000 - 15_000 + 30_000);
+    const v = getChessView(s, 'W', T0 + 35_000)!;
+    assert.equal(v.clock!.running, 'w');
+    assert.equal(v.clock!.wMs, 90 * 60_000 + 20_000 - 10_000); // 10 s do lance 2 já corridos
+  });
+
+  it('+30 min ao completar o 40º lance de cada jogador', () => {
+    const s = createChess('W', 'B', { clock: true, now: T0 });
+    s.ply = 76; // 38 lances de cada lado já feitos; vez das brancas (39º)
+    ok(mvAt(s, 'W', 'e2', 'e4', T0 + 1000)); // 39º: só o incremento
+    assert.equal(s.clock!.wMs, 90 * 60_000 - 1000 + 30_000);
+    s.ply = 78;
+    ok(mvAt(s, 'B', 'e7', 'e5', T0 + 2000)); // 39º das pretas ainda sem bônus
+    assert.equal(s.clock!.bMs, 90 * 60_000 - 1000 + 30_000);
+    const t = createChess('W', 'B', { clock: true, now: T0 });
+    t.ply = 78; // brancas vão fazer o 40º lance (ply 79)
+    ok(mvAt(t, 'W', 'e2', 'e4', T0 + 1000));
+    assert.equal(t.clock!.wMs, 90 * 60_000 - 1000 + 30_000 + 30 * 60_000);
+    ok(mvAt(t, 'B', 'e7', 'e5', T0 + 2000)); // ply 80: 40º lance das pretas
+    assert.equal(t.clock!.bMs, 90 * 60_000 - 1000 + 30_000 + 30 * 60_000);
+  });
+
+  it('bandeira cai: vitória do adversário; tickChess e msUntilFlag', () => {
+    const s = createChess('W', 'B', { clock: true, now: T0 });
+    assert.equal(msUntilFlag(s, T0), 90 * 60_000);
+    tickChess(s, T0 + 90 * 60_000 - 1);
+    assert.equal(s.phase, 'playing');
+    tickChess(s, T0 + 90 * 60_000 + 5);
+    assert.deepEqual(s.result, { winnerId: 'B', reason: 'timeout' });
+    assert.equal(s.clock!.wMs, 0);
+  });
+
+  it('lance feito depois da bandeira é recusado', () => {
+    const s = createChess('W', 'B', { clock: true, now: T0 });
+    bad(mvAt(s, 'W', 'e2', 'e4', T0 + 91 * 60_000), 'GAME_NOT_ACTIVE');
+    assert.equal(s.result!.reason, 'timeout');
+  });
+
+  it('tempo esgotado contra adversário sem material para o mate vira empate', () => {
+    const t = createChess('W', 'B', { clock: true, fen: '4k3/8/8/8/8/8/P7/4K3 w - - 0 1', now: T0 });
+    tickChess(t, T0 + 100 * 60_000); // brancas sem tempo; pretas só com o rei: não dão mate
+    assert.deepEqual(t.result, { winnerId: null, reason: 'timeoutdraw' });
+    const u = createChess('W', 'B', { clock: true, fen: '4k3/8/8/8/8/8/P7/4K3 b - - 0 1', now: T0 });
+    tickChess(u, T0 + 100 * 60_000); // pretas sem tempo; brancas têm peão: vencem
+    assert.deepEqual(u.result, { winnerId: 'W', reason: 'timeout' });
+  });
+
+  it('o relógio só começa a correr depois que o vencedor escolhe a cor', () => {
+    const s = createChess('A', 'B', { rps: true, clock: true });
+    assert.equal(msUntilFlag(s, T0), null);
+    applyChessAction(s, 'A', { type: 'rps_pick', actionId: id(), choice: 'rock' });
+    applyChessAction(s, 'B', { type: 'rps_pick', actionId: id(), choice: 'scissors' });
+    applyChessAction(s, 'A', { type: 'choose_color', actionId: id(), color: 'w' }, T0);
+    assert.equal(msUntilFlag(s, T0 + 1000), 90 * 60_000 - 1000);
+    assert.equal(getChessView(s, 'B', T0 + 1000)!.clock!.running, 'w');
+  });
+});
+

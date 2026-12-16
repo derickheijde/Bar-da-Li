@@ -108,6 +108,8 @@ export interface RoomView {
   deckCount: 1 | 2;
   /** Modo do UNO (o anfitrião escolhe no lobby). Sempre 'standard' em outros jogos. */
   mode: GameMode;
+  /** Xadrez: com ou sem relógio (só nas salas de xadrez). */
+  clock: ChessClockMode;
 }
 
 /** Identidade de sessão do jogador. O token é secreto e fica só no navegador dele. */
@@ -128,7 +130,7 @@ export type Ack<T extends object = object> =
 
 import type { Color, GameMode, GameView, StealKind } from './game.ts';
 import type { PresView } from './presidente.ts';
-import type { ChessAction, ChessView } from './chess.ts';
+import type { ChessAction, ChessClockMode, ChessView } from './chess.ts';
 
 /** Payload do cliente: a ação do xadrez sem o `actionId` obrigatório do tipo (ele vai junto). */
 export type ChessActionPayload = ChessAction;
@@ -214,6 +216,7 @@ export interface ClientToServerEvents {
   ) => void;
   /** O anfitrião escolhe o modo do UNO no lobby. */
   'room:mode': (payload: { mode: GameMode }, ack: (res: Ack) => void) => void;
+  'room:clock': (payload: { clock: ChessClockMode }, ack: (res: Ack) => void) => void;
   /** Depois do fim da partida, o anfitrião volta todos para o lobby (jogar novamente). */
   'room:lobby': (ack: (res: Ack) => void) => void;
   /** O anfitrião remove da partida um jogador desconectado há mais de 60 s. */

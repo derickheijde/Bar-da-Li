@@ -241,8 +241,8 @@ export const XADREZ_ARTICLE: Article = {
       blocks: [
         ul(
           'As brancas começam e jogam alternando as vezes com as marrons.',
-          'Na 1ª partida as cores são sorteadas. Em "Jogar novamente" os lados se invertem.',
-          'Para mover: toque na peça (os lances possíveis aparecem marcados) e toque no destino.',
+          'Antes de começar, os dois jogam Jo-Ken-Po (pedra, papel ou tesoura). Empatou? Joga de novo. Quem ganhar escolhe ser as brancas ou as marrons. Isso se repete a cada nova partida.',
+          'Para mover: clique na peça (os lances possíveis aparecem marcados) e clique no destino, ou arraste a peça até o destino. Se soltar numa casa que não vale, a peça volta.',
           'Peça tocada que não pode mexer não é selecionada. Lance ilegal nunca é aceito.',
         ),
       ],
@@ -295,7 +295,20 @@ export const XADREZ_ARTICLE: Article = {
           'Regra dos 50 lances: 50 lances de cada lado sem captura nem movimento de peão. Pode ser reivindicado; com 75 é automático.',
           'Material insuficiente: não dá para dar mate (rei contra rei, rei e bispo ou cavalo contra rei, ou só bispos da mesma cor de casa).',
         ),
-        p('Desistir também vale: quem desiste perde. Quem sai da mesa no meio da partida perde por abandono. Não há relógio.'),
+        p('Desistir também vale: quem desiste perde. Quem sai da mesa no meio da partida perde por abandono.'),
+      ],
+    },
+    {
+      title: 'Relógio (opcional)',
+      blocks: [
+        p('O anfitrião liga o botão "⏱️ Relógio" na mesa antes de iniciar. Sem ele, não há limite de tempo. Com ele valem as regras de torneio da FIDE:'),
+        ul(
+          'Cada jogador começa com 1h30.',
+          'A cada lance feito, ganha +30 segundos.',
+          'No 40º lance de cada jogador, ganha +30 minutos extras.',
+          'O relógio de quem está na vez corre; abaixo de 1 minuto ele fica vermelho.',
+          'Acabou o tempo: quem estourou perde. Exceção: se o adversário não tem peças suficientes para dar mate (só o rei, ou só um cavalo/bispo contra o rei sozinho), a partida empata.',
+        ),
       ],
     },
     {

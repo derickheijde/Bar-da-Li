@@ -1100,3 +1100,24 @@ html[data-theme='neon'] .sq { border-radius: 0; }
 .table-bar .rulebook-btn .rb-cover { width: 42px; height: 34px; flex-direction: row; gap: 4px; border-radius: 3px 6px 6px 3px; }
 .table-bar .rulebook-btn .rb-title { font-size: 10px; }
 .table-bar .rulebook-btn .rb-mark { font-size: 14px; }
+
+/* ---- Xadrez v18: relógio, Jo-Ken-Po, arrastar ---- */
+.chess-clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 800; font-size: 18px; padding: 2px 10px; border-radius: 8px; background: rgba(0,0,0,.12); min-width: 4.2em; text-align: center; }
+.chess-clock.run { background: #1f1f1f; color: #fff; }
+.chess-clock.low { color: #ff5a4d; }
+.chess-clock.run.low { background: #5a1410; color: #fff; }
+.chess-rps, .chess-color { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 8px 10px; border-radius: 12px; border: 3px solid var(--chess-border); background: var(--chess-light); color: #2b1a0e; font-weight: 700; cursor: pointer; }
+.chess-rps:disabled { opacity: .5; cursor: default; }
+.chess-rps .rps-icon { font-size: 34px; line-height: 1; }
+.chess-color small { font-weight: 400; opacity: .7; }
+.chess-rps-reveal { font-size: 22px; font-weight: 700; }
+.chess-board { touch-action: none; user-select: none; -webkit-user-select: none; }
+.chess-board .sq { touch-action: none; }
+.chess-board.dragging { cursor: grabbing; }
+.chess-board.dragging .sq.sel .pc { opacity: .35; }
+.chess-ghost { position: fixed; z-index: 200; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); touch-action: none; }
+.chess-ghost svg { width: 100%; height: 100%; }
+html[data-theme='neon'] .chess-clock.run { background: rgba(34,211,238,.18); color: #67e8f9; box-shadow: 0 0 8px #22d3ee; }
+html[data-theme='neon'] .chess-rps, html[data-theme='neon'] .chess-color { background: #12122a; color: #e0e7ff; border-color: #22d3ee; box-shadow: 0 0 10px #22d3ee; }
+@media (max-width: 700px) { .chess-clock { font-size: 15px; padding: 2px 6px; } }
+.chess-ghost .pc { display:block; width:100%; height:100%; }

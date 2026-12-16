@@ -117,3 +117,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 ## Xadrez
 - Motor: `engine/src/chess.test.ts` (perft das posições inicial, Kiwipete, 3, 4 e 5; roque, en passant, promoção, mates, empates, pontos; 600 partidas aleatórias). Interface real: `run15` (tabuleiro, seleção, promoção, placar, empate, desistência, 6 tamanhos de tela nos 2 visuais).
+
+## Xadrez v18 (relógio, Jo-Ken-Po, arrastar)
+- Motor: describes "Jo-Ken-Po e escolha da cor" e "relógio de torneio" em `chess.test.ts`. Servidor: opção de relógio em `rooms.test.ts`. Interface real: `run15` (48 verificações: botão de relógio, Jo-Ken-Po com empate, segredo da escolha, escolha da cor, relógios na tela, arrastar legal/ilegal/fora da vez/tabuleiro invertido).

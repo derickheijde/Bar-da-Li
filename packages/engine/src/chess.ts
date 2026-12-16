@@ -1,4 +1,4 @@
-import { pieceColor, pieceValue } from '@boteco/shared';
+import { CLASSIC_CLOCK, RPS_CHOICES, pieceColor, pieceValue } from '@boteco/shared';
 import type {
   ChessAction,
   ChessColor,
@@ -8,6 +8,7 @@ import type {
   ChessView,
   ErrorCode,
   PromotionPiece,
+  RpsChoice,
 } from '@boteco/shared';
 
 /**
@@ -401,11 +402,29 @@ export function positionKey(pos: Pos): string {
 
 // ------------------------------------------------------------------ partida
 
+/** Antes da partida: Jo-Ken-Po e escolha da cor pelo vencedor. */
+export interface ChessSetup {
+  stage: 'rps' | 'choose';
+  picks: Record<string, RpsChoice>;
+  lastRound: { picks: Record<string, RpsChoice>; winnerId: string | null } | null;
+  winnerId: string | null;
+}
+
+export interface ChessClock {
+  wMs: number;
+  bMs: number;
+  /** Instante (ms) em que o relógio do lado da vez começou a correr; null = parado. */
+  lastAt: number | null;
+}
+
 export interface ChessState {
+  /** Durante o Jo-Ken-Po as cores são provisórias; valem de fato quando o vencedor escolhe. */
   whiteId: string;
   blackId: string;
   pos: Pos;
-  phase: 'playing' | 'finished';
+  phase: 'setup' | 'playing' | 'finished';
+  setup: ChessSetup | null;
+  clock: ChessClock | null;
   result: ChessResult | null;
   moves: string[];
   lastMove: { from: number; to: number } | null;
@@ -421,14 +440,18 @@ export interface ChessState {
 export function createChess(
   whiteId: string,
   blackId: string,
-  options: { fen?: string } = {},
+  options: { fen?: string; rps?: boolean; clock?: boolean; now?: number } = {},
 ): ChessState {
   const pos = options.fen ? parseFen(options.fen) : startPosition();
   const state: ChessState = {
     whiteId,
     blackId,
     pos,
-    phase: 'playing',
+    phase: options.rps ? 'setup' : 'playing',
+    setup: options.rps ? { stage: 'rps', picks: {}, lastRound: null, winnerId: null } : null,
+    clock: options.clock
+      ? { wMs: CLASSIC_CLOCK.initialMs, bMs: CLASSIC_CLOCK.initialMs, lastAt: options.rps ? null : (options.now ?? Date.now()) }
+      : null,
     result: null,
     moves: [],
     lastMove: null,
@@ -452,10 +475,53 @@ const idOf = (state: ChessState, color: ChessColor): string => (color === 'w' ? 
 const colorOf = (state: ChessState, playerId: string): ChessColor | null =>
   playerId === state.whiteId ? 'w' : playerId === state.blackId ? 'b' : null;
 
+/** O adversário não tem como dar mate nem com a ajuda do jogador sem tempo? (regra de bandeira da FIDE, simplificada) */
+function cannotMate(board: Board, color: ChessColor, flaggedColor: ChessColor): boolean {
+  const mine: ChessPiece[] = [];
+  let flaggedOthers = 0;
+  for (const p of board) {
+    if (!p) continue;
+    if (pieceColor(p) === color) {
+      if (lower(p) !== 'k') mine.push(p);
+    } else if (lower(p) !== 'k') flaggedOthers++;
+  }
+  void flaggedColor;
+  if (mine.length === 0) return true; // só o rei: nunca dá mate
+  // um único cavalo ou bispo só dá mate com a "ajuda" de peças do rival; sem elas, é empate
+  if (mine.length === 1 && (lower(mine[0]!) === 'n' || lower(mine[0]!) === 'b') && flaggedOthers === 0) return true;
+  return false;
+}
+
 function finish(state: ChessState, winnerId: string | null, reason: ChessEndReason): void {
   state.phase = 'finished';
   state.result = { winnerId, reason };
   state.drawOffer = null;
+}
+
+/** Desconta do relógio o tempo corrido do lado da vez e declara a queda da bandeira. */
+export function tickChess(state: ChessState, now: number): void {
+  const c = state.clock;
+  if (!c || state.phase !== 'playing' || c.lastAt === null) return;
+  const elapsed = Math.max(0, now - c.lastAt);
+  c.lastAt = now;
+  const side = state.pos.turn;
+  if (side === 'w') c.wMs -= elapsed;
+  else c.bMs -= elapsed;
+  if ((side === 'w' ? c.wMs : c.bMs) <= 0) {
+    if (side === 'w') c.wMs = 0;
+    else c.bMs = 0;
+    const winner = other(side);
+    if (cannotMate(state.pos.board, winner, side)) finish(state, null, 'timeoutdraw');
+    else finish(state, idOf(state, winner), 'timeout');
+  }
+}
+
+/** Milissegundos até a bandeira do lado da vez cair (null se não há relógio correndo). */
+export function msUntilFlag(state: ChessState, now: number): number | null {
+  const c = state.clock;
+  if (!c || state.phase !== 'playing' || c.lastAt === null) return null;
+  const left = state.pos.turn === 'w' ? c.wMs : c.bMs;
+  return Math.max(0, left - Math.max(0, now - c.lastAt));
 }
 
 /** Repetição da posição atual (quantas vezes já ocorreu). */
@@ -507,13 +573,63 @@ function doMove(state: ChessState, playerId: string, a: Extract<ChessAction, { t
   state.ply++;
   const key = positionKey(pos);
   state.keys[key] = (state.keys[key] ?? 0) + 1;
+  if (state.clock) {
+    const c = state.clock;
+    const n = mover === 'w' ? (state.ply + 1) / 2 : state.ply / 2; // número do lance do jogador
+    const add = CLASSIC_CLOCK.incrementMs + (n === CLASSIC_CLOCK.bonusAtMove ? CLASSIC_CLOCK.bonusMs : 0);
+    if (mover === 'w') c.wMs += add;
+    else c.bMs += add;
+  }
   // A oferta de empate caduca quando o destinatário joga.
   if (state.drawOffer && state.drawOffer !== playerId) state.drawOffer = null;
   evaluateEnd(state);
   return { ok: true };
 }
 
-export function applyChessAction(state: ChessState, playerId: string, action: ChessAction): ChessActionResult {
+const beats = (a: RpsChoice, b: RpsChoice): boolean =>
+  (a === 'rock' && b === 'scissors') || (a === 'scissors' && b === 'paper') || (a === 'paper' && b === 'rock');
+
+function doSetup(state: ChessState, playerId: string, action: ChessAction, now: number): ChessActionResult {
+  const setup = state.setup;
+  if (!setup) return err('WRONG_STATE', 'A partida já começou.');
+  if (action.type === 'rps_pick') {
+    if (setup.stage !== 'rps') return err('WRONG_STATE', 'O Jo-Ken-Po já terminou.');
+    if (!RPS_CHOICES.includes(action.choice)) return err('INVALID_INPUT', 'Jogada inválida.');
+    if (setup.picks[playerId]) return err('INVALID_PLAY', 'Você já escolheu.');
+    setup.picks[playerId] = action.choice;
+    const a = setup.picks[state.whiteId];
+    const b = setup.picks[state.blackId];
+    if (a && b) {
+      const winnerId = a === b ? null : beats(a, b) ? state.whiteId : state.blackId;
+      setup.lastRound = { picks: { [state.whiteId]: a, [state.blackId]: b }, winnerId };
+      setup.picks = {};
+      if (winnerId) {
+        setup.stage = 'choose';
+        setup.winnerId = winnerId;
+      }
+    }
+    return { ok: true };
+  }
+  if (action.type === 'choose_color') {
+    if (setup.stage !== 'choose' || setup.winnerId !== playerId) return err('NOT_YOUR_TURN', 'Só quem venceu o Jo-Ken-Po escolhe a cor.');
+    if (action.color !== 'w' && action.color !== 'b') return err('INVALID_INPUT', 'Cor inválida.');
+    const loser = playerId === state.whiteId ? state.blackId : state.whiteId;
+    state.whiteId = action.color === 'w' ? playerId : loser;
+    state.blackId = action.color === 'w' ? loser : playerId;
+    state.phase = 'playing';
+    state.setup = null;
+    if (state.clock) state.clock.lastAt = now;
+    return { ok: true };
+  }
+  return err('WRONG_STATE', 'A partida ainda não começou: faça o Jo-Ken-Po.');
+}
+
+export function applyChessAction(
+  state: ChessState,
+  playerId: string,
+  action: ChessAction,
+  now: number = Date.now(),
+): ChessActionResult {
   if (!action || typeof action.actionId !== 'string' || action.actionId.length === 0 || action.actionId.length > 64) {
     return err('INVALID_INPUT', 'Ação inválida.');
   }
@@ -522,6 +638,15 @@ export function applyChessAction(state: ChessState, playerId: string, action: Ch
   const color = colorOf(state, playerId);
   if (!color) return err('INVALID_INPUT', 'Você não está nesta partida.');
 
+  if (state.phase === 'setup') {
+    const r = doSetup(state, playerId, action, now);
+    if (r.ok) state.seenActionIds.push(action.actionId);
+    return r;
+  }
+  if (action.type === 'rps_pick' || action.type === 'choose_color') return err('WRONG_STATE', 'A partida já começou.');
+
+  tickChess(state, now);
+  if ((state.phase as string) === 'finished') return err('GAME_NOT_ACTIVE', 'O tempo acabou.');
   let result: ChessActionResult;
   switch (action.type) {
     case 'move':
@@ -555,6 +680,7 @@ export function applyChessAction(state: ChessState, playerId: string, action: Ch
       return err('INVALID_INPUT', 'Ação desconhecida.');
   }
   if (result.ok) {
+    if (state.clock && state.phase === 'playing') state.clock.lastAt = now;
     state.seenActionIds.push(action.actionId);
     if (state.seenActionIds.length > 100) state.seenActionIds.shift();
   }
@@ -563,7 +689,7 @@ export function applyChessAction(state: ChessState, playerId: string, action: Ch
 
 /** Quem sai no meio da partida perde por abandono. */
 export function removeChessPlayer(state: ChessState, playerId: string): void {
-  if (state.phase !== 'playing') return;
+  if (state.phase === 'finished') return;
   const color = colorOf(state, playerId);
   if (color) finish(state, idOf(state, other(color)), 'abandon');
 }
@@ -574,7 +700,18 @@ export function materialOnBoard(board: Board): number {
   return diff;
 }
 
-export function getChessView(state: ChessState, playerId: string): ChessView | null {
+function clockView(state: ChessState, now: number): NonNullable<ChessView['clock']> {
+  const c = state.clock!;
+  const running = state.phase === 'playing' && c.lastAt !== null ? state.pos.turn : null;
+  const spent = running && c.lastAt !== null ? Math.max(0, now - c.lastAt) : 0;
+  return {
+    wMs: Math.max(0, c.wMs - (running === 'w' ? spent : 0)),
+    bMs: Math.max(0, c.bMs - (running === 'b' ? spent : 0)),
+    running,
+  };
+}
+
+export function getChessView(state: ChessState, playerId: string, now: number = Date.now()): ChessView | null {
   const color = colorOf(state, playerId);
   if (!color) return null;
   const legal: Record<number, number[]> = {};
@@ -591,6 +728,18 @@ export function getChessView(state: ChessState, playerId: string): ChessView | n
     whiteId: state.whiteId,
     blackId: state.blackId,
     phase: state.phase,
+    setup: state.setup
+      ? {
+          stage: state.setup.stage,
+          youPicked: !!state.setup.picks[playerId],
+          opponentPicked: Object.keys(state.setup.picks).some((id) => id !== playerId),
+          lastRound: state.setup.lastRound
+            ? { picks: { ...state.setup.lastRound.picks }, winnerId: state.setup.lastRound.winnerId }
+            : null,
+          winnerId: state.setup.winnerId,
+        }
+      : null,
+    clock: state.clock ? clockView(state, now) : null,
     board: state.pos.board.slice(),
     turn: state.pos.turn,
     legal,

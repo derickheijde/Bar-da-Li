@@ -3,6 +3,7 @@ import {
   AVATAR_COUNT,
   EMOTE_COOLDOWN_MS,
   GAME_LIMITS,
+  isChessClockMode,
   ROOM_CODE_ALPHABET,
   REMOVE_AFTER_MS,
   ROOM_CODE_LENGTH,
@@ -13,7 +14,7 @@ import {
   normalizeRoomCode,
   validateNickname,
 } from '@boteco/shared';
-import type { Appearance, EmotePayload, ErrorCode, GameId, GameMode, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
+import type { Appearance, ChessClockMode, EmotePayload, ErrorCode, GameId, GameMode, PublicPlayer, RoomStatus, RoomView } from '@boteco/shared';
 
 /**
  * Gerenciador de salas: lógica pura, sem Socket.IO.
@@ -51,6 +52,8 @@ export interface RoomRecord {
   emoteSeq: number;
   /** Modo do UNO (o anfitrião escolhe no lobby). */
   mode: GameMode;
+  /** Xadrez: com ou sem relógio (o anfitrião escolhe no lobby). */
+  clock: ChessClockMode;
 }
 
 export interface Failure {
@@ -128,6 +131,7 @@ export class RoomManager {
       lastActivity: t,
       emoteSeq: 0,
       mode: 'standard',
+      clock: 'none',
     };
     this.rooms.set(room.code, room);
     const player = this.addPlayer(room, nick.value, socketId, look);
@@ -370,6 +374,20 @@ export class RoomManager {
     return { ok: true, value: { room } };
   }
 
+  /** O anfitrião escolhe se o xadrez terá relógio de torneio (só no lobby). */
+  setClock(token: unknown, clock: unknown): Result<{ room: RoomRecord }> {
+    const entry = typeof token === 'string' ? this.byToken.get(token) : undefined;
+    if (!entry) return fail('NOT_IN_ROOM', 'Você não está em nenhuma sala.');
+    const { room, player } = entry;
+    if (room.hostId !== player.id) return fail('NOT_HOST', 'Só o anfitrião escolhe o relógio.');
+    if (room.status !== 'lobby') return fail('WRONG_STATE', 'O relógio só muda antes de começar a partida.');
+    if (room.gameId !== 'xadrez') return fail('INVALID_INPUT', 'Só o xadrez tem relógio.');
+    if (!isChessClockMode(clock)) return fail('INVALID_INPUT', 'Opção de relógio inválida.');
+    room.clock = clock;
+    room.lastActivity = this.now();
+    return { ok: true, value: { room } };
+  }
+
   /** Uma denúncia certa na tela de vitória (Hardcore) devolveu a partida ao jogo. */
   markResumed(room: RoomRecord): void {
     if (room.status === 'finished') room.status = 'playing';
@@ -439,6 +457,7 @@ export class RoomManager {
       maxPlayers: GAME_LIMITS[room.gameId].max,
       deckCount: deckCountFor(visible.length),
       mode: room.gameId === 'uno' ? room.mode : 'standard',
+      clock: room.gameId === 'xadrez' ? room.clock : 'none',
     };
   }
 

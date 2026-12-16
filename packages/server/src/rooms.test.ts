@@ -488,3 +488,23 @@ describe('xadrez: sala de 2 jogadores', () => {
     assert.ok(m.start(a.value.player.token).ok);
   });
 });
+
+describe('xadrez: opção de relógio', () => {
+  it('só o anfitrião muda, só no lobby e só no xadrez', () => {
+    const m = new RoomManager();
+    const a = m.createRoom('Ana', 's1', 'xadrez');
+    assert.ok(a.ok);
+    const b = m.joinRoom(a.value.room.code, 'Bia', 's2');
+    assert.ok(b.ok);
+    assert.equal(m.view(a.value.room).clock, 'none');
+    assert.equal(m.setClock(b.value.player.token, 'classic').ok, false);
+    assert.equal(m.setClock(a.value.player.token, 'rapido').ok, false);
+    assert.ok(m.setClock(a.value.player.token, 'classic').ok);
+    assert.equal(m.view(a.value.room).clock, 'classic');
+    const u = m.createRoom('Cai', 's3', 'uno');
+    assert.ok(u.ok);
+    assert.equal(m.setClock(u.value.player.token, 'classic').ok, false);
+    assert.ok(m.start(a.value.player.token).ok);
+    assert.equal(m.setClock(a.value.player.token, 'none').ok, false);
+  });
+});

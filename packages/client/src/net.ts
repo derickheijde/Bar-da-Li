@@ -8,6 +8,7 @@ import type {
   Appearance,
   ChessAction,
   GameId,
+  ChessClockMode,
   GameMode,
   HallJoinedPayload,
   HallSession,
@@ -60,6 +61,7 @@ export const api = {
     request(() => t().emitWithAck('game:report', { actionId: newActionId(), targetId })),
   hc: (payload: Parameters<ClientToServerEvents['game:hc']>[0] extends infer P ? (P extends { actionId: string } ? Omit<P, 'actionId'> : never) : never) =>
     request(() => t().emitWithAck('game:hc', { ...payload, actionId: newActionId() } as Parameters<ClientToServerEvents['game:hc']>[0])),
+  setClock: (clock: ChessClockMode) => request(() => t().emitWithAck('room:clock', { clock })),
   setMode: (mode: GameMode) => request(() => t().emitWithAck('room:mode', { mode })),
   chess: (action: ChessInput) =>
     request(() => t().emitWithAck('chess:act', { ...action, actionId: newActionId() } as ChessAction)),
