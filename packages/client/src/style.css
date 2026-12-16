@@ -1128,3 +1128,199 @@ html[data-theme='neon'] .chess-rps, html[data-theme='neon'] .chess-color { backg
 .forget .link-btn { font-size: 13px; opacity: .75; margin-top: 4px; padding: 4px; }
 .forget .link-btn.danger { color: #b3261e; font-weight: 700; opacity: 1; }
 html[data-theme='neon'] .forget .link-btn.danger { color: #ff6b8b; }
+/* ===== Visual Cabaré: gerado a partir das regras do Neon (paleta vinho e dourado) e depois ajustado à mão ===== */
+html[data-theme='cabare'] {
+  --wall: #1b080b;
+  --wall-dark: #150608;
+  --tile-line: transparent;
+  --wood: #4c141f;
+  --wood-light: #863040;
+  --table: #d84f6c;
+  --table-dark: #8e243b;
+  --cream: #faf6ee;
+  --ink: #faf6ee;
+  --amber: #f3bc3d;
+  --paper: #381319;
+  --green: #22c55e;
+  color-scheme: dark;
+}
+html[data-theme='cabare'] body {
+  background-color: #1b080b;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%27140%27%20height=%27140%27%20viewBox=%270%200%20140%20140%27%20fill=%27none%27%20stroke=%27%2523e8d8b9%27%20stroke-opacity=%270.07%27%20stroke-width=%272.5%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Crect%20x=%2714%27%20y=%2722%27%20width=%2734%27%20height=%2720%27%20rx=%279%27/%3E%3Cpath%20d=%27M22%2032h8M26%2028v8%27/%3E%3Ccircle%20cx=%2739%27%20cy=%2730%27%20r=%271.5%27/%3E%3Ccircle%20cx=%2743%27%20cy=%2734%27%20r=%271.5%27/%3E%3Cpath%20d=%27M84%2084h32a6%206%200%200%201%206%206v14a6%206%200%200%201-6%206h-16l-8%208v-8h-8a6%206%200%200%201-6-6V90a6%206%200%200%201%206-6z%27/%3E%3Cpath%20d=%27M96%2096h14M96%20102h8%27/%3E%3Ccircle%20cx=%27100%27%20cy=%2724%27%20r=%279%27/%3E%3Cpath%20d=%27M96%2024h8M100%2020v8%27/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% -10%, rgba(216, 79, 108, 0.28), transparent 60%),
+    radial-gradient(ellipse at 100% 100%, rgba(243, 188, 61, 0.14), transparent 55%);
+  background-size: 140px 140px, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+html[data-theme='cabare'] #app { border-bottom: 0; box-shadow: none; }
+html[data-theme='cabare'] button { border-radius: 14px; }
+html[data-theme='cabare'] button.primary {
+  background: linear-gradient(180deg, #d87a91, #ce3354);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(216, 122, 145, 0.55), 0 3px 0 #8e243b;
+}
+html[data-theme='cabare'] button.secondary {
+  background: linear-gradient(180deg, #d97b93, #d8536b);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(217, 123, 147, 0.45), 0 3px 0 #9c3749;
+}
+html[data-theme='cabare'] button.link { color: #e8d8b9; }
+html[data-theme='cabare'] button:focus-visible, html[data-theme='cabare'] input:focus-visible { outline-color: #e9af27; }
+html[data-theme='cabare'] .brand h1 { text-shadow: 0 0 14px rgba(228, 161, 178, 0.9), 0 0 30px rgba(216, 79, 108, 0.7); }
+html[data-theme='cabare'] .brand-mug { filter: drop-shadow(0 0 10px rgba(228, 161, 178, 0.9)); }
+html[data-theme='cabare'] .card {
+  background: rgba(56, 19, 25, 0.92);
+  border: 2px solid #ce536a;
+  box-shadow: 0 0 22px rgba(216, 79, 108, 0.35), inset 0 0 18px rgba(217, 123, 147, 0.12);
+}
+html[data-theme='cabare'] input {
+  background: #2e0d12;
+  border-color: #8a3f4c;
+  color: var(--ink);
+}
+html[data-theme='cabare'] .count, html[data-theme='cabare'] .muted, html[data-theme='cabare'] .name em,
+html[data-theme='cabare'] .preview-item .order, html[data-theme='cabare'] .divider { color: #e8d8b9; }
+html[data-theme='cabare'] .divider::before, html[data-theme='cabare'] .divider::after { background: #6f2e3a; }
+html[data-theme='cabare'] .msg.error { background: #3b1020; color: #fecdd3; border-color: #9f1246; }
+html[data-theme='cabare'] .msg.info { background: #48370e; color: #efe3c8; border-color: #9d7007; }
+html[data-theme='cabare'] .room-code { background: #2e0d12; border-color: #d87a91; box-shadow: 0 0 12px rgba(216, 122, 145, 0.4); }
+html[data-theme='cabare'] .player { background: #2e0d12; border-color: #6f2e3a; }
+html[data-theme='cabare'] .player.current { background: #5c1b27; border-color: #d87a91; }
+html[data-theme='cabare'] .avatar { background: #5c1b27; }
+html[data-theme='cabare'] .badge.off { background: #592d34; color: var(--ink); }
+html[data-theme='cabare'] .badge.host { background: #f3bc3d; color: #190609; }
+html[data-theme='cabare'] .badge.test { background: #592d34; }
+html[data-theme='cabare'] .conn-banner { background: #9d7007; color: #ffffff; }
+html[data-theme='cabare'] .modal { background: #381319; color: var(--ink); border: 2px solid #ce536a; box-shadow: 0 0 28px rgba(216, 79, 108, 0.5); }
+html[data-theme='cabare'] .modal-back { background: rgba(14, 4, 5, 0.75); }
+html[data-theme='cabare'] .color-picker, html[data-theme='cabare'] .preview, html[data-theme='cabare'] .results,
+html[data-theme='cabare'] .char-editor { background: #321016; border-color: #8a3f4c; }
+html[data-theme='cabare'] .chip, html[data-theme='cabare'] .emote-btn { background: #321016; border-color: #8a3f4c; color: var(--ink); }
+html[data-theme='cabare'] .chip.on { background: #ce3354; border-color: #e4a1b2; color: #ffffff; }
+html[data-theme='cabare'] .reason, html[data-theme='cabare'] .alert.warn { background: #5c252f; border-color: #d97b93; color: var(--ink); }
+html[data-theme='cabare'] .alert.pending { background: #3b1020; border-color: #e11d48; color: #fecdd3; }
+html[data-theme='cabare'] .alert.frozen { background: #48370e; border-color: #e4a513; color: #efe3c8; }
+html[data-theme='cabare'] .mini { background: #672732; color: var(--ink); box-shadow: none; }
+html[data-theme='cabare'] .mini.remove { background: #3b1020; color: #fecdd3; box-shadow: none; }
+html[data-theme='cabare'] .score { background: rgba(255, 255, 255, 0.06); }
+html[data-theme='cabare'] .score.turn { background: rgba(217, 123, 147, 0.4); }
+html[data-theme='cabare'] .status.mine { color: #ecdfc6; }
+html[data-theme='cabare'] .hub-canvas {
+  background: #190609;
+  box-shadow: 0 0 0 2px #ce536a, 0 0 34px rgba(216, 79, 108, 0.55), 0 0 90px rgba(243, 188, 61, 0.15);
+}
+html[data-theme='cabare'] .table-canvas { box-shadow: 0 0 0 2px #ce536a, 0 0 24px rgba(216, 79, 108, 0.4); }
+html[data-theme='cabare'] .hall-bar .hall-code { color: #ecdfc6; text-shadow: 0 0 10px rgba(228, 161, 178, 0.8); }
+html[data-theme='cabare'] .voice-panel { background: rgba(46, 13, 18, 0.92); border-color: #ce536a; box-shadow: 0 0 18px rgba(216, 79, 108, 0.45); }
+html[data-theme='cabare'] .voice-list { background: rgba(46, 13, 18, 0.55); }
+html[data-theme='cabare'] .legal-link { background: rgba(46, 13, 18, 0.7); color: #ecdfc6; }
+html[data-theme='cabare'] .voice-panel .btn { background: linear-gradient(180deg, #d97b93, #d8536b); color: #ffffff; box-shadow: 0 0 10px rgba(217, 123, 147, .45); }
+html[data-theme='cabare'] .voice-panel .btn.ghost { background: rgba(255, 255, 255, .12); box-shadow: none; }
+html[data-theme='cabare'] .voice-panel .btn.off { background: #be123c; }
+html[data-theme='cabare'] .opt-label { color: #e8d8b9; }
+html[data-theme='cabare'] .card-face {
+  background: #2a0c11; border: 2px solid currentColor; box-shadow: 0 0 10px currentColor, inset 0 0 10px rgba(255, 255, 255, 0.06);
+  text-shadow: 0 0 8px currentColor;
+}
+html[data-theme='cabare'] .card-face.c-red { color: #ff3b6b; background: #2a0c11; }
+html[data-theme='cabare'] .card-face.c-blue { color: #f3bc3d; background: #2a0c11; }
+html[data-theme='cabare'] .card-face.c-green { color: #34f5a0; background: #2a0c11; }
+html[data-theme='cabare'] .card-face.c-yellow { color: #ffd23f; background: #2a0c11; }
+html[data-theme='cabare'] .card-face.c-wild {
+  color: #ffffff; background: linear-gradient(135deg, rgba(255, 59, 107, .35) 25%, rgba(243, 188, 61, .35) 25% 50%, rgba(52, 245, 160, .35) 50% 75%, rgba(255, 210, 63, .35) 75%), #2a0c11;
+  border-color: #e4a1b2; box-shadow: 0 0 10px #d87a91;
+}
+html[data-theme='cabare'] .card-face.back {
+  color: #e9af27; border: 2px solid #d87a91; box-shadow: 0 0 12px #d87a91, inset 0 0 8px rgba(233, 175, 39, .45); text-shadow: none;
+  background:
+    radial-gradient(circle at 50% 50%, #2a0c11 0 22%, rgba(233, 175, 39, .9) 23% 25%, transparent 26%),
+    repeating-linear-gradient(45deg, rgba(216, 122, 145, .35) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(233, 175, 39, .3) 0 1px, transparent 1px 9px),
+    #2a0c11;
+}
+html[data-theme='cabare'] .card-btn.playable .card-face { box-shadow: 0 0 0 2px #e9af27, 0 0 16px #e9af27; }
+html[data-theme='cabare'] .card-btn.selected .card-face { box-shadow: 0 0 0 3px #ffffff, 0 0 16px #e4a1b2; }
+html[data-theme='cabare'] .card-btn.drawn .card-face { outline-color: #e9af27; }
+html[data-theme='cabare'] .pcard { background: #2a0c11; border: 2px solid #e9af27; box-shadow: 0 0 10px rgba(233, 175, 39, .6); }
+html[data-theme='cabare'] .pcard.red { color: #ef6c9c; text-shadow: 0 0 8px #ef6c9c; }
+html[data-theme='cabare'] .pcard.black { color: #f7f2e8; text-shadow: 0 0 8px #e8d8b9; }
+html[data-theme='cabare'] .pcard.joker { color: #ecdfc6; text-shadow: 0 0 8px #e4a1b2; }
+html[data-theme='cabare'] .rb-cover { background: linear-gradient(90deg, #4c141f 0 10%, #341016 10% 100%); border-color: #e9af27; color: #f4eee0; box-shadow: 0 0 10px #e9af27, 0 0 22px rgba(228, 161, 178,.7); }
+html[data-theme='cabare'] .rb-title { text-shadow: 0 0 8px #e4a1b2; }
+html[data-theme='cabare'] .rb-book { background: #2e0f14; color: #f9f5ec; border-color: #e9af27; border-left-color: #d84f6c; font-family: inherit; box-shadow: 0 0 18px #e9af27, 0 0 44px rgba(216, 79, 108,.6), inset 0 0 40px rgba(216, 79, 108,.25); }
+html[data-theme='cabare'] .rb-head { border-bottom-color: #d84f6c; }
+html[data-theme='cabare'] .rb-brand { color: #eadbb7; text-shadow: 0 0 8px #e9af27; }
+html[data-theme='cabare'] .rb-tab { background: #471b22; color: #f1e7d4; border-color: #984152; border-radius: 10px 10px 0 0; }
+html[data-theme='cabare'] .rb-tab.on { background: #2e0f14; color: #ffffff; box-shadow: 0 -2px 10px #e4a1b2; }
+html[data-theme='cabare'] .rb-marks { border-right-color: #984152; }
+html[data-theme='cabare'] .rb-mark-btn { color: #e8d8b9; }
+html[data-theme='cabare'] .rb-mark-btn:hover { background: rgba(216, 79, 108,.3); }
+html[data-theme='cabare'] .rb-h1 { color: #e9dbbe; text-shadow: 0 0 12px #c93059; }
+html[data-theme='cabare'] .rb-sec h3 { color: #f5cc6b; border-bottom-color: #984152; text-shadow: 0 0 6px rgba(233, 175, 39,.6); }
+html[data-theme='cabare'] .rb-tip { background: rgba(216, 79, 108,.22); border-left-color: #e9af27; }
+html[data-theme='cabare'] .rb-table th, html[data-theme='cabare'] .rb-table td { border-color: #984152; }
+html[data-theme='cabare'] .rb-table th { background: rgba(216, 79, 108,.3); }
+html[data-theme='cabare'] .rb-close { background: #d84f6c; box-shadow: 0 0 10px #e4a1b2; }
+html[data-theme='cabare'] {
+  --chess-light: #541e27; --chess-dark: #310d13; --chess-border: #e9af27;
+  --pcw-fill: rgba(233, 175, 39, 0.22); --pcw-stroke: #f5cc6b; --pcb-fill: rgba(218, 91, 124, 0.28); --pcb-stroke: #e9dbbe;
+  --chess-sel: rgba(250, 204, 21, 0.4); --chess-last: rgba(228, 161, 178, 0.35); --chess-tgt: rgba(52, 211, 153, 0.75); --chess-check: rgba(244, 63, 94, 0.85);
+}
+html[data-theme='cabare'] .sq.check { background-image: radial-gradient(circle, var(--chess-check) 0 55%, transparent 80%); }
+html[data-theme='cabare'] .chess-board { box-shadow: 0 0 14px #e9af27, 0 0 34px rgba(216, 79, 108, .55); border-radius: 10px; }
+html[data-theme='cabare'] .sq { background-image: linear-gradient(rgba(228, 161, 178,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(228, 161, 178,.12) 1px, transparent 1px); background-size: 100% 100%; }
+html[data-theme='cabare'] .pc-w svg { filter: drop-shadow(0 0 3px #e9af27) drop-shadow(0 0 7px rgba(233, 175, 39, .6)); }
+html[data-theme='cabare'] .pc-b svg { filter: drop-shadow(0 0 3px #df93a6) drop-shadow(0 0 7px rgba(218, 91, 124, .6)); }
+html[data-theme='cabare'] .pc svg path, html[data-theme='cabare'] .pc svg rect, html[data-theme='cabare'] .pc svg circle { stroke-width: 1.9; }
+html[data-theme='cabare'] .pc-w svg .line, html[data-theme='cabare'] .pc-w svg .eye { stroke: #f5cc6b; }
+html[data-theme='cabare'] .pc-w svg .eye { fill: #f5cc6b; }
+html[data-theme='cabare'] .pc-b svg .line { stroke: #e9dbbe; }
+html[data-theme='cabare'] .pc-b svg .eye { fill: #e9dbbe; }
+html[data-theme='cabare'] .sq.light .coord, html[data-theme='cabare'] .sq.dark .coord { color: #e8d8b9; }
+html[data-theme='cabare'] .chess-player.turn { border-color: #e4a1b2; box-shadow: 0 0 10px rgba(228, 161, 178,.7); background: rgba(216, 79, 108,.15); }
+html[data-theme='cabare'] .chess-moves { background: rgba(216, 79, 108,.14); }
+html[data-theme='cabare'] .chess-promo { box-shadow: 0 0 10px #e9af27; }
+html[data-theme='cabare'] .sq { border-radius: 0; }
+html[data-theme='cabare'] .chess-clock.run { background: rgba(233, 175, 39,.18); color: #f5cc6b; box-shadow: 0 0 8px #e9af27; }
+html[data-theme='cabare'] .chess-rps, html[data-theme='cabare'] .chess-color { background: #291317; color: #f7f2e8; border-color: #e9af27; box-shadow: 0 0 10px #e9af27; }
+html[data-theme='cabare'] .forget .link-btn.danger { color: #ff6b8b; }
+
+/* --- ajustes à mão do Cabaré: dourado nos botões, títulos de cabaré, veludo --- */
+html[data-theme='cabare'] button.primary {
+  background: linear-gradient(180deg, #f6d77a, #d9a932);
+  color: #3a0a18;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 14px rgba(226, 181, 80, 0.45), 0 3px 0 #8a6217;
+}
+html[data-theme='cabare'] button.secondary {
+  background: linear-gradient(180deg, #a3203f, #7a1530);
+  color: #fbe8b0;
+  border: 1px solid #e2b550;
+  box-shadow: 0 0 10px rgba(226, 181, 80, 0.25), 0 3px 0 #4a0c1e;
+}
+html[data-theme='cabare'] .brand h1,
+html[data-theme='cabare'] h2 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; letter-spacing: .02em; }
+html[data-theme='cabare'] .brand h1 { color: #f8e19a; text-shadow: 0 0 14px rgba(226, 181, 80, 0.8), 0 0 30px rgba(184, 38, 78, 0.7); }
+html[data-theme='cabare'] .card { border-color: #b88a2e; }
+html[data-theme='cabare'] .modal { border-color: #e2b550; }
+html[data-theme='cabare'] .legal-link { color: #f8e19a; }
+html[data-theme='cabare'] .hub-canvas { box-shadow: 0 0 0 2px #e2b550, 0 0 26px rgba(184, 38, 78, 0.45); }
+html[data-theme='cabare'] .table-canvas { box-shadow: 0 0 0 2px #e2b550, 0 0 24px rgba(184, 38, 78, 0.4); }
+html[data-theme='cabare'] .chip.on { background: #d9a932; border-color: #f8e19a; color: #3a0a18; }
+html[data-theme='cabare'] .badge.host { background: #e2b550; color: #3a0a18; }
+/* Xadrez: tabuleiro champanhe e vinho, peças marfim e quase pretas com friso dourado */
+html[data-theme='cabare'] {
+  --chess-light: #ecd7b0; --chess-dark: #6e1a33; --chess-border: #e2b550;
+  --pcw-fill: #fff3d6; --pcw-stroke: #3a0a18; --pcb-fill: #1d0b12; --pcb-stroke: #f0cf6e;
+  --chess-sel: rgba(255, 214, 10, 0.5); --chess-last: rgba(248, 225, 154, 0.38); --chess-tgt: rgba(60, 170, 110, 0.75); --chess-check: rgba(235, 50, 80, 0.85);
+}
+html[data-theme='cabare'] .sq { background-image: none; border-radius: 0; }
+html[data-theme='cabare'] .pc-w svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+html[data-theme='cabare'] .pc-b svg { filter: drop-shadow(0 0 2px rgba(240,207,110,.55)); }
+html[data-theme='cabare'] .pc-w svg .line, html[data-theme='cabare'] .pc-w svg .eye { stroke: #3a0a18; } html[data-theme='cabare'] .pc-w svg .eye { fill: #3a0a18; }
+html[data-theme='cabare'] .pc-b svg .line { stroke: #f0cf6e; } html[data-theme='cabare'] .pc-b svg .eye { fill: #f0cf6e; }
+html[data-theme='cabare'] .pc svg path, html[data-theme='cabare'] .pc svg rect, html[data-theme='cabare'] .pc svg circle { stroke-width: 1.7; }
+html[data-theme='cabare'] .chess-board { border-radius: 6px; box-shadow: 0 0 0 2px #3a0a18, 0 0 22px rgba(226, 181, 80, 0.4); }
+html[data-theme='cabare'] .chess-clock.run { background: rgba(226,181,80,.2); color: #f8e19a; box-shadow: 0 0 8px rgba(226,181,80,.5); }
+html[data-theme='cabare'] .chess-rps, html[data-theme='cabare'] .chess-color { background: #3a0f1e; color: #fbe8b0; border-color: #e2b550; box-shadow: 0 0 10px rgba(226,181,80,.4); }

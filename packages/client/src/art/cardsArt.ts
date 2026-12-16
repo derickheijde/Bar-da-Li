@@ -147,4 +147,86 @@ export const NEON_CARDS: CardArt = {
   ringColors: NEON_CARD_COLORS,
 };
 
+/** Cabaré: veludo vinho e joias, com moldura dourada. */
+export const CABARE_CARD_COLORS: Record<Color, number> = {
+  red: 0xd9304f,
+  blue: 0x3f7be0,
+  green: 0x2fb27a,
+  yellow: 0xf0bf3a,
+};
+const GOLD = 0xe2b550;
+
+function goldFrame(g: Phaser.GameObjects.Graphics, w: number, h: number, r = 6): void {
+  g.lineStyle(2.5, GOLD, 1);
+  g.strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, r);
+  g.lineStyle(1, 0xf8e19a, 0.8);
+  g.strokeRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, Math.max(1, r - 2));
+}
+
+export const CABARE_CARDS: CardArt = {
+  back(g, w, h) {
+    g.fillStyle(0x5a0d28, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    goldFrame(g, w, h);
+    // losangos dourados aninhados
+    const iw = w / 2 - 6;
+    const ih = h / 2 - 6;
+    for (let k = 0; k < 3; k++) {
+      const f = 0.95 - k * 0.2;
+      g.lineStyle(1, GOLD, 0.5 - k * 0.1);
+      g.strokePoints([{ x: 0, y: -ih * f }, { x: iw * f, y: 0 }, { x: 0, y: ih * f }, { x: -iw * f, y: 0 }], true);
+    }
+    // quatro "joias" nos cantos
+    const pip = Math.max(2.5, w * 0.07);
+    const corners: Array<[number, number, number]> = [
+      [-iw + pip + 2, -ih + pip + 2, CABARE_CARD_COLORS.red],
+      [iw - pip - 2, -ih + pip + 2, CABARE_CARD_COLORS.blue],
+      [-iw + pip + 2, ih - pip - 2, CABARE_CARD_COLORS.green],
+      [iw - pip - 2, ih - pip - 2, CABARE_CARD_COLORS.yellow],
+    ];
+    for (const [cx, cy, col] of corners) {
+      g.fillStyle(col, 1);
+      g.fillPoints([{ x: cx, y: cy - pip }, { x: cx + pip, y: cy }, { x: cx, y: cy + pip }, { x: cx - pip, y: cy }], true);
+    }
+    // medalhão central (a caneca fica por cima)
+    const r = Math.min(w, h) * 0.27;
+    g.fillStyle(0x3a0618, 1);
+    g.fillCircle(0, 0, r + 2);
+    g.lineStyle(2, GOLD, 1);
+    g.strokeCircle(0, 0, r);
+    g.lineStyle(1, 0xf8e19a, 0.7);
+    g.strokeCircle(0, 0, r * 0.72);
+  },
+  backMark: '🥂',
+  unoFace(g, card, w, h) {
+    g.fillStyle(0x2a0614, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    if (card.color) {
+      const c = CABARE_CARD_COLORS[card.color];
+      g.fillStyle(c, 1);
+      g.fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 4);
+      goldFrame(g, w, h);
+      return { color: card.color === 'yellow' ? '#2a0614' : '#fff6dc', stroke: card.color === 'yellow' ? '#fff6dc' : '#2a0614', strokeWidth: 3 };
+    }
+    // coringa: quatro cantos, um de cada joia
+    const cols = [CABARE_CARD_COLORS.red, CABARE_CARD_COLORS.blue, CABARE_CARD_COLORS.green, CABARE_CARD_COLORS.yellow];
+    cols.forEach((c, i) => {
+      g.fillStyle(c, 1);
+      g.fillRect(i % 2 === 0 ? -w / 2 + 4 : 0, i < 2 ? -h / 2 + 4 : 0, w / 2 - 4, h / 2 - 4);
+    });
+    goldFrame(g, w, h);
+    return { color: '#fff6dc', stroke: '#2a0614', strokeWidth: 3 };
+  },
+  presFace(g, w, h) {
+    g.fillStyle(0x000000, 0.3);
+    g.fillRoundedRect(-w / 2 + 2, -h / 2 + 3, w, h, 6);
+    g.fillStyle(0xfff3d8, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    g.lineStyle(2, GOLD, 1);
+    g.strokeRoundedRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 6);
+  },
+  presInk: { red: '#b3122f', black: '#1a0a12', joker: '#6d1f8f' },
+  ringColors: CABARE_CARD_COLORS,
+};
+
 export type { PCard };

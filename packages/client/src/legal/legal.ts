@@ -4,7 +4,8 @@ import { PRIVACY_SECTIONS, RULES_SECTION } from './text.ts';
 
 /** Texto do botão de visual (diz para qual versão vai trocar). */
 export function themeLabel(): string {
-  return currentTheme() === 'neon' ? '🎨 Visual: Neon' : '🎨 Visual: Clássico';
+  const t = currentTheme();
+  return t === 'neon' ? '🎨 Visual: Neon' : t === 'cabare' ? '🎨 Visual: Cabaré' : '🎨 Visual: Clássico';
 }
 
 /**

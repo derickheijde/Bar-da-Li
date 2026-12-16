@@ -579,7 +579,7 @@ function hallScreen(hall: HallView): HTMLElement {
           'div',
           { class: 'hall-actions' },
           h('button', { type: 'button', class: 'secondary', onClick: () => { state.showLook = true; render(); } }, '🧑 Meu personagem'),
-          h('button', { type: 'button', class: 'secondary', title: 'Trocar entre o bar clássico e o neon', onClick: () => { toggleTheme(); render(); } }, themeLabel()),
+          h('button', { type: 'button', class: 'secondary', title: 'Trocar o visual do bar (clássico, neon, cabaré)', onClick: () => { toggleTheme(); render(); } }, themeLabel()),
         ),
       ),
     ),

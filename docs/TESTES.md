@@ -126,3 +126,6 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 ## Personalização (chapéu, copo, petisco)
 - Shared: `character.test.ts` (compatibilidade com personagem antigo, validação, sorteio). Servidor: fixture de aparência completa em `rooms.test.ts`. Interface real: `run17` (editor, cor do chapéu, gravação no navegador, sincronização com outro jogador, servidor recusa valor inválido).
+
+## Visual Cabaré
+- `themes.test.ts` e `theme.test.ts` cobrem o novo tema automaticamente (salão e mesa para 2 a 6, luzes só com halos, cartas, ciclo do botão). Interface real: `run18` (tema carregado, botão gira pelos 3 visuais, xadrez e livro de regras no cabaré); `run9` atualizado para o ciclo de 3 visuais.

@@ -360,12 +360,12 @@ export function chessScreen(ctx: ChessScreenCtx): HTMLElement {
           playing &&
             view.canClaimDraw &&
             h('button', { type: 'button', class: 'secondary wide', onClick: ctx.onClaim }, 'Reivindicar empate (repetição / 50 lances)'),
-          !playing &&
+          view.phase === 'finished' &&
             h(
               'div',
               { class: 'results' },
               amHost
-                ? h('button', { type: 'button', class: 'primary wide', disabled: ctx.busy, onClick: ctx.onLobby }, 'Jogar novamente (trocar de lado)')
+                ? h('button', { type: 'button', class: 'primary wide', disabled: ctx.busy, onClick: ctx.onLobby }, 'Jogar novamente')
                 : h('p', { class: 'muted center' }, 'Aguardando o anfitrião chamar outra partida…'),
               h('button', { type: 'button', class: 'secondary wide', onClick: ctx.onHall }, 'Voltar ao salão'),
             ),

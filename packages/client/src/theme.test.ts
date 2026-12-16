@@ -11,10 +11,12 @@ describe('visual do bar', () => {
     const off = onThemeChange((t) => seen.push(t));
     assert.equal(toggleTheme(), 'neon');
     setTheme('neon'); // igual: não avisa de novo
-    setTheme('classic');
+    assert.equal(toggleTheme(), 'cabare');
+    assert.equal(toggleTheme(), 'classic', 'depois do último volta ao primeiro');
     off();
     setTheme('neon');
-    assert.deepEqual(seen, ['neon', 'classic']);
+    assert.deepEqual(seen, ['neon', 'cabare', 'classic']);
+    assert.equal(isTheme('cabare'), true);
     setTheme('classic');
   });
 });

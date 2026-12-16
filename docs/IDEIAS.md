@@ -8,6 +8,6 @@
 - Modo espectador em todas as mesas, com chat só para quem assiste
 - Reações e emotes na mesa, como 😂 e 👏, e sons de bar
 - ~~Avatares e personalização do personagem, com chapéus, copos e petiscos~~ (feito na v20; ideias futuras: mais itens, óculos, barba, cores personalizadas)
-- Decoração do Bar por tema (festa junina, Natal, futebol) e mais uma terceira opção de visual além de Clássico e Neon
+- Decoração do Bar por tema (festa junina, Natal, futebol)  — a terceira opção de visual (Cabaré) foi feita na v21
 - ~~Lembrar o jogador: nome e visual salvos para voltar mais rápido~~ (feito na v19)
 - Chat de texto na sala, além da voz

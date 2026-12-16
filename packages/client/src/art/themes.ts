@@ -2,8 +2,10 @@ import type { Theme } from '../theme.ts';
 import type { Painter } from './painter.ts';
 import { drawSalon } from './salon.ts';
 import { drawNeonLights, drawSalonNeon } from './salonNeon.ts';
+import { drawCabareLights, drawSalonCabare } from './salonCabare.ts';
+import { drawTableBackdropCabare, drawTableLightsCabare } from './tableArtCabare.ts';
 import { drawTableBackdrop } from './tableArt.ts';
-import { CLASSIC_CARDS, NEON_CARDS } from './cardsArt.ts';
+import { CABARE_CARDS, CLASSIC_CARDS, NEON_CARDS } from './cardsArt.ts';
 import type { CardArt } from './cardsArt.ts';
 import { drawTableBackdropNeon, drawTableLightsNeon } from './tableArtNeon.ts';
 
@@ -50,6 +52,16 @@ export const THEME_ART: Record<Theme, ThemeArt> = {
     cards: NEON_CARDS,
     plate: { fill: 0x0b1030, fillAlpha: 0.92, stroke: 0x8b5cf6, text: '#a5f3fc' },
     hover: { fill: 0x8b5cf6, fillAlpha: 0.2, stroke: 0x22d3ee },
+  },
+  cabare: {
+    label: 'Cabaré',
+    salon: drawSalonCabare,
+    salonLights: drawCabareLights,
+    tableBackdrop: drawTableBackdropCabare,
+    tableLights: drawTableLightsCabare,
+    cards: CABARE_CARDS,
+    plate: { fill: 0x2a0614, fillAlpha: 0.92, stroke: 0xe2b550, text: '#f8e19a' },
+    hover: { fill: 0xe2b550, fillAlpha: 0.18, stroke: 0xf8e19a },
   },
 };
 

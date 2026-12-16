@@ -284,7 +284,14 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - "Não sou eu / esquecer meus dados neste aparelho" (2 toques) apaga apelido, personagem, último salão, visual, som e posições de janelas. A sessão do salão atual não é mexida.
 
 ## Personalização do personagem (v20)
-- Novos itens no editor: **Chapéu** (nenhum, boné, cowboy, cartola, gorro, festa, coroa, panamá) com **cor do chapéu** (a coroa é sempre dourada), **Copo** (nenhum, chopp, caipirinha, refri, vinho, café) e **Petisco** (nenhum, batata frita, amendoim, coxinha, pizza, pipoca, azeitonas, cigarro no cinzeiro).
+- Novos itens no editor: **Chapéu** (nenhum, boné, cowboy, cartola, gorro, festa, coroa, panamá) com **cor do chapéu** (a coroa é sempre dourada), **Copo** (nenhum, chopp, caipirinha, refri, vinho, café) e **Petisco** (nenhum, batata frita, amendoim, coxinha, pizza, pipoca, azeitonas, cigarro).
 - Chapéu aparece sempre. Copo (à direita) e petisco (à esquerda) ficam apoiados ao lado da cadeira, então só aparecem com o personagem sentado (mesa ou salão), não andando.
 - Puramente visual: não muda nenhuma regra. O servidor só valida os números (fora da lista = recusado).
 - Personagens guardados antes (sem esses campos) continuam válidos e ficam sem acessórios. O "🎲 Sortear" deixa metade dos acessórios vazios.
+
+## Visual Cabaré (v21)
+- Terceiro visual, além de Clássico e Neon: **Cabaré** (veludo vinho, dourado, velas, holofote). O botão "🎨 Visual" agora gira Clássico → Neon → Cabaré → Clássico; a escolha fica salva no navegador, como antes.
+- Salão: tapete ornamentado sobre piso de tábuas, camarim no lugar do banheiro, **palco** com microfone e luzes de ribalta no lugar do cavalete do cardápio, balcão com espelho dourado, **jukebox** no lugar da lixeira, gramofone no lugar do caixote, mesas com toalha de veludo, franja dourada e vela. Letreiro "CABARET" na parede. Luzes animadas: velas tremendo, holofote balançando, letreiro piscando.
+- Mesa de jogo, cartas (UNO e baralho), verso das cartas do personagem, tabuleiro de xadrez (champanhe e vinho; peças marfim e quase pretas com friso dourado), livro de regras e janelas seguem a mesma paleta.
+- Só aparência: mesmas posições, colisões e regras dos outros visuais. O mapa de colisão (shared/hallmap.ts) não mudou.
+- Correção junto: na fase do Jo-Ken-Po do xadrez, o painel lateral não mostra mais "Jogar novamente"/"Voltar ao salão" (só no fim da partida); o botão agora diz só "Jogar novamente", já que os lados não trocam mais.

@@ -1,5 +1,5 @@
-/** Visual do bar: "classic" (boteco) ou "neon" (lounge). A escolha fica salva neste navegador. */
-export const THEMES = ['classic', 'neon'] as const;
+/** Visual do bar: "classic" (boteco), "neon" (lounge) ou "cabare" (veludo, velas e dourado). A escolha fica salva neste navegador. */
+export const THEMES = ['classic', 'neon', 'cabare'] as const;
 export type Theme = (typeof THEMES)[number];
 
 const KEY = 'boteco:theme';
@@ -42,8 +42,9 @@ export function setTheme(t: Theme): void {
   for (const f of [...listeners]) f(t);
 }
 
+/** Passa para o próximo visual da lista (e volta ao primeiro depois do último). */
 export function toggleTheme(): Theme {
-  setTheme(current === 'classic' ? 'neon' : 'classic');
+  setTheme(THEMES[(THEMES.indexOf(current) + 1) % THEMES.length]!);
   return current;
 }
 
