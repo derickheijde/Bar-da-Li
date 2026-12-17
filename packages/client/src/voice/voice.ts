@@ -40,7 +40,7 @@ interface Peer {
 }
 
 /**
- * Chat de voz do salão (WebRTC em malha: cada pessoa liga direto para as outras, até 6).
+ * Chat de voz do salão (WebRTC em malha: cada pessoa liga direto para as outras, até 12).
  * O servidor só apresenta uma pessoa à outra; o áudio não passa por ele.
  * O painel fica no <body> (como o BarTube), então não some quando a tela redesenha.
  */

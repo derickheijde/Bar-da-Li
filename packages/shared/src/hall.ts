@@ -3,7 +3,7 @@ import type { GameId, JoinedPayload, RoomStatus } from './types.ts';
 import type { ReservedInfo } from './reserved.ts';
 
 /** Quantas pessoas cabem no salão ao mesmo tempo. */
-export const HALL_MAX_MEMBERS = 6;
+export const HALL_MAX_MEMBERS = 12;
 /** Quantas mesas o salão tem. */
 export const HALL_TABLE_COUNT = 5;
 

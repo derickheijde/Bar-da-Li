@@ -24,6 +24,12 @@ export const HALL_SPAWNS: ReadonlyArray<{ x: number; y: number }> = [
   { x: 492, y: 548 },
   { x: 300, y: 560 },
   { x: 400, y: 575 },
+  { x: 350, y: 575 },
+  { x: 450, y: 575 },
+  { x: 500, y: 600 },
+  { x: 330, y: 200 },
+  { x: 380, y: 200 },
+  { x: 430, y: 200 },
 ];
 
 /** Raio do corpo de quem anda e velocidade máxima (px por segundo). */

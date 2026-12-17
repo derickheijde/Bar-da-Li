@@ -1068,7 +1068,7 @@ function entryScreen(): HTMLElement {
       { type: 'button', class: hasInvite ? 'secondary wide' : 'primary wide', disabled: state.busy, onClick: () => void createHall() },
       'Criar salão',
     ),
-    h('p', { class: 'muted small center' }, 'Cabem até 6 pessoas. Quem criar manda o link para os amigos.'),
+    h('p', { class: 'muted small center' }, 'Cabem até 12 pessoas. Quem criar manda o link para os amigos.'),
   );
 
   return h(
@@ -1181,7 +1181,7 @@ function reservedModal(): HTMLElement | null {
     return modalShell(
       'Reservar uma mesa',
       h('h3', {}, '🍷 Reservar uma mesa'),
-      h('p', { class: 'muted small' }, 'Vira um salão fixo, com um nome e um código que você compartilha. Cabem 6 pessoas por vez.'),
+      h('p', { class: 'muted small' }, 'Vira um salão fixo, com um nome e um código que você compartilha. Cabem 12 pessoas por vez.'),
       formError(),
       h(
         'form',

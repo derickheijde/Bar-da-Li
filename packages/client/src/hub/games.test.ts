@@ -42,7 +42,7 @@ describe('salão e lista de jogos', () => {
       for (const s of seats) assert.ok(s.x > 20 && s.x < SALON_W - 20 && s.y > 20 && s.y < SALON_H - 20, 'assento fora do salão');
       for (const s of seats) assert.ok(Math.abs(s.fx) + Math.abs(s.fy) === 1, 'olha para a mesa');
     }
-    assert.equal(STANDING_SPOTS.length, 6);
+    assert.equal(STANDING_SPOTS.length, 12);
     for (const sp of STANDING_SPOTS) {
       for (const t of SALON_TABLES) {
         const inside = sp.x > t.x - 25 && sp.x < t.x + t.w + 25 && sp.y > t.y - 25 && sp.y < t.y + t.h + 25;
