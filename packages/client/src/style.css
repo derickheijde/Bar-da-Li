@@ -1172,6 +1172,46 @@ html[data-theme='neon'] .char-tab { background: #0e1334; border-color: #3b3a8f; 
 html[data-theme='neon'] .char-tab.on { background: #6d28d9; border-color: #a78bfa; color: #fff; }
 html[data-theme='neon'] .rtable { background: #0e1334; border-color: #3b3a8f; }
 html[data-theme='neon'] .owner-key { background: #0e1334; border-color: #a78bfa; }
+/* ---- Telefone Sem Fio do Bar ---- */
+.screen.tel-screen { max-width: 820px; }
+.tel-card { display: grid; gap: 12px; }
+.tel-head h2 { margin: 0; font-size: 20px; }
+.tel-timer { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.tel-timer-text { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+.tel-timer.low .tel-timer-text { color: #c0392b; }
+.tel-timer-bar { flex: 1; height: 10px; border-radius: 6px; background: rgba(0,0,0,.15); overflow: hidden; }
+.tel-timer-bar > i { display: block; height: 100%; width: 100%; background: #27ae60; transition: width .25s linear; }
+.tel-timer.low .tel-timer-bar > i { background: #c0392b; }
+.tel-bubble { margin: 4px 0 0; padding: 10px 14px; border-radius: 14px; background: #fff; border: 2px solid #e6d5b4; font-size: 18px; font-weight: 700; word-break: break-word; }
+.tel-clue { display: grid; gap: 2px; }
+.tel-options { display: grid; gap: 8px; }
+.tel-option { text-align: left; padding: 10px 12px; }
+.tel-option.on { outline: 3px solid #f4b32a; }
+.tel-pad-wrap { display: grid; gap: 6px; }
+canvas.tel-pad, canvas.tel-canvas { width: min(100%, 760px, calc(62vh * 4 / 3)); aspect-ratio: 4 / 3; height: auto; background: #fff; border: 3px solid #6e3b17; border-radius: 12px; touch-action: none; justify-self: center; display: block; cursor: crosshair; }
+canvas.tel-canvas { cursor: default; }
+.tel-empty { padding: 28px 10px; text-align: center; border: 2px dashed #b07a45; border-radius: 12px; color: #6b4a2b; background: rgba(255,255,255,.6); }
+.tel-tools { display: grid; gap: 8px; }
+.tel-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.tel-color { min-height: 0; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #6e3b17; cursor: pointer; font-size: 14px; line-height: 1; }
+.tel-color.on { box-shadow: 0 0 0 3px #f4b32a, 0 0 0 6px #6e3b17; }
+.tel-widths { display: flex; gap: 8px; justify-content: center; }
+.tel-width { min-height: 0; width: 52px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: #fff; border: 2px solid #e6d5b4; cursor: pointer; }
+.tel-width i { display: block; border-radius: 50%; background: #1b1b1b; }
+.tel-width.on { outline: 3px solid #f4b32a; }
+.tel-wait { padding: 18px 0; }
+.tel-album { display: grid; gap: 10px; }
+.tel-entry { display: grid; gap: 2px; }
+.tel-albums { display: flex; flex-wrap: wrap; gap: 6px; }
+.tel-tab { min-height: 0; padding: 6px 12px; border-radius: 999px; border: 2px solid #e6d5b4; background: #fff; color: inherit; cursor: pointer; font-weight: 700; }
+.tel-tab.on { background: #6e3b17; color: #fff6e0; border-color: #5a2d0c; }
+@media (min-width: 900px) { .tel-colors { grid-template-columns: repeat(16, minmax(0, 1fr)); } }
+html[data-theme='neon'] .tel-bubble, html[data-theme='neon'] .tel-width, html[data-theme='neon'] .tel-tab { background: #0e1334; border-color: #3b3a8f; color: var(--ink); }
+html[data-theme='neon'] .tel-tab.on { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+html[data-theme='neon'] .tel-width i { background: #e9e7ff; }
+html[data-theme='neon'] canvas.tel-pad, html[data-theme='neon'] canvas.tel-canvas { border-color: #a78bfa; }
+html[data-theme='neon'] .tel-color { border-color: #0e1334; box-shadow: 0 0 0 2px #a78bfa; }
+html[data-theme='neon'] .tel-empty { border-color: #3b3a8f; color: var(--ink); background: #0e1334; }
 /* ===== Visual Cabaré: gerado a partir das regras do Neon (paleta vinho e dourado) e depois ajustado à mão ===== */
 html[data-theme='cabare'] {
   --wall: #1b080b;
@@ -1374,3 +1414,12 @@ html[data-theme='cabare'] .char-tab { background: #321016; border-color: #8a3f4c
 html[data-theme='cabare'] .char-tab.on { background: #ce3354; border-color: #e4a1b2; color: #fff; }
 html[data-theme='cabare'] .rtable { background: #321016; border-color: #8a3f4c; }
 html[data-theme='cabare'] .owner-key { background: #321016; border-color: #d9b45a; }
+
+/* ---- Cabaré: Telefone Sem Fio ---- */
+html[data-theme='cabare'] .tel-bubble, html[data-theme='cabare'] .tel-width, html[data-theme='cabare'] .tel-tab { background: #321016; border-color: #8a3f4c; color: var(--ink); }
+html[data-theme='cabare'] .tel-tab.on { background: #ce3354; border-color: #e4a1b2; color: #fff; }
+html[data-theme='cabare'] .tel-width i { background: #f6e3b4; }
+html[data-theme='cabare'] canvas.tel-pad, html[data-theme='cabare'] canvas.tel-canvas { border-color: #d9b45a; }
+html[data-theme='cabare'] .tel-color { border-color: #321016; box-shadow: 0 0 0 2px #d9b45a; }
+html[data-theme='cabare'] .tel-empty { border-color: #8a3f4c; color: var(--ink); background: #321016; }
+html[data-theme='cabare'] .tel-option.on { outline-color: #d9b45a; }

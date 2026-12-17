@@ -12,7 +12,7 @@ export interface Section {
 }
 
 export interface Article {
-  id: 'uno' | 'presidente' | 'xadrez';
+  id: 'uno' | 'presidente' | 'xadrez' | 'telefone';
   icon: string;
   title: string;
   intro: string;
@@ -331,4 +331,54 @@ export const XADREZ_ARTICLE: Article = {
   ],
 };
 
-export const ARTICLES: readonly Article[] = [UNO_ARTICLE, PRESIDENTE_ARTICLE, XADREZ_ARTICLE];
+export const TELEFONE_ARTICLE: Article = {
+  id: 'telefone',
+  icon: '🖍️',
+  title: 'Telefone Sem Fio do Bar',
+  intro: 'Escreva, desenhe e passe adiante. De 2 a 12 jogadores. No fim, descubra como a frase original ficou irreconhecível.',
+  sections: [
+    {
+      title: 'Como funciona',
+      blocks: [
+        ul(
+          'Cada jogador começa um álbum. Na primeira etapa você escolhe uma entre 3 frases sugeridas (dá para trocar as sugestões até 3 vezes) ou escreve a sua.',
+          'Os álbuns passam de mão em mão: na etapa seguinte você desenha a frase que recebeu; na outra, descreve com uma frase o desenho que recebeu; depois desenha de novo, e assim por diante.',
+          'Você só vê a última entrada do álbum que recebeu, nunca o álbum inteiro.',
+          'Cada álbum passa por no máximo 8 pessoas. Com 12 jogadores são 8 etapas; com 5 jogadores, 5 etapas.',
+        ),
+      ],
+    },
+    {
+      title: 'Tempo',
+      blocks: [
+        ul(
+          'Frase inicial: 45 segundos. Desenho: 80 segundos. Descrição: 45 segundos.',
+          'A etapa termina assim que todos apertarem "Pronto" ou quando o tempo acabar. O que estiver pronto na tela é enviado sozinho.',
+          'Quem não enviar nada fica com o desenho em branco ou "(sem resposta)"; na frase inicial vale a primeira sugestão.',
+        ),
+      ],
+    },
+    {
+      title: 'Desenhar',
+      blocks: [
+        ul(
+          'Use o dedo ou o mouse. Há 16 cores (a última é a borracha), 4 espessuras, desfazer e limpar.',
+          'O quadro aceita até 300 traços; passou disso, use "Desfazer" para liberar espaço.',
+        ),
+      ],
+    },
+    {
+      title: 'Revelação',
+      blocks: [
+        ul(
+          'No fim, os álbuns são mostrados um por vez, entrada por entrada. Quem controla o "Próximo" é o dono do álbum.',
+          'Se o dono sumir ou ficar 45 segundos sem avançar, qualquer jogador pode avançar.',
+          'Depois da última revelação dá para rever todos os álbuns.',
+        ),
+        tip('Quem sai no meio da partida deixa suas etapas em branco. Com menos de 2 jogadores o jogo vai direto para a revelação do que já existe.'),
+      ],
+    },
+  ],
+};
+
+export const ARTICLES: readonly Article[] = [UNO_ARTICLE, PRESIDENTE_ARTICLE, XADREZ_ARTICLE, TELEFONE_ARTICLE];

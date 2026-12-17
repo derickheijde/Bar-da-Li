@@ -5,6 +5,10 @@ import {
   COLORS,
   COLOR_LABELS,
   CHESS_NAME,
+  TELEFONE_NAME,
+  TEL_DRAW_MS,
+  TEL_PROMPT_MS,
+  TEL_WRITE_MS,
   GAME_NAME,
   HUB_NAME,
   NICKNAME_MAX_LENGTH,
@@ -22,7 +26,7 @@ import {
   TABLE_PASSWORD_MAX,
 } from '@boteco/shared';
 import type { ReservedSummary } from '@boteco/shared';
-import type { Appearance, Card, ChessClockMode, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
+import type { Appearance, Card, ChessClockMode, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, TelView, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
 import {
@@ -53,6 +57,8 @@ import { PresTableController } from './presidente/index.ts';
 import { pruneIds } from './presidente/cards.ts';
 import { presScreen } from './presidente/screen.ts';
 import { chessScreen, formatClock } from './chess/screen.ts';
+import { telMsLeft, telScreen, updateTelTimer } from './telefone/screen.ts';
+import { padClear, padIsStroking, padOnStrokeEnd, padReset, padSetColor, padSetWidth, padStrokes, padUndo } from './telefone/pad.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
@@ -96,6 +102,12 @@ const state = {
   chessPromo: null as { from: number; to: number } | null,
   chessResign: false,
   chessClockAt: 0,
+  /** Telefone Sem Fio: visão da etapa, instante em que chegou, texto digitado, álbum aberto no fim e etapa já enviada automaticamente. */
+  tel: null as TelView | null,
+  telAt: 0,
+  telText: '',
+  telAlbum: 0,
+  telAutoKey: '',
   /** Cartas escolhidas para a jogada, na ordem, e as cores dos coringas. */
   selection: emptySelection() as SelectionState,
   /** Fim (Date.now) de cada janela de denúncia de UNO, por jogador; o servidor manda o tempo restante. */
@@ -206,6 +218,7 @@ const GAME_TITLES: Record<GameId, { name: string; tagline: string }> = {
   uno: { name: GAME_NAME, tagline: 'Cartas, cerveja gelada e a velha rivalidade da mesa.' },
   presidente: { name: PRESIDENTE_NAME, tagline: 'Cubra a mesa, suba de cargo e brinde no fim.' },
   xadrez: { name: CHESS_NAME, tagline: 'Pense antes de mexer, e não derrube o copo do vizinho.' },
+  telefone: { name: TELEFONE_NAME, tagline: 'Escreva, desenhe e passe adiante. No fim, ninguém se entende.' },
 };
 
 function gameBrand(id: GameId): HTMLElement {
@@ -242,6 +255,7 @@ function resetTable(): void {
   state.pres = null;
   state.presSelection = [];
   resetChess();
+  resetTel();
   table.reset();
   presTable.reset();
   state.selection = emptySelection();
@@ -920,7 +934,9 @@ function tablePanel(hall: HallView, room: RoomView): HTMLElement {
     h(
       'p',
       { class: 'muted small' },
-      room.gameId === 'xadrez'
+      room.gameId === 'telefone'
+        ? 'Cada um começa um álbum com uma frase; os álbuns passam de mão em mão, alternando desenhar e descrever. No fim, os álbuns são revelados.'
+        : room.gameId === 'xadrez'
         ? 'Xadrez com as regras oficiais. As cores são sorteadas e trocam a cada nova partida.'
         : room.gameId === 'presidente'
         ? `Esta partida usará ${room.deckCount === 1 ? '1 baralho completo' : '2 baralhos completos'}, com os coringas.`
@@ -1288,6 +1304,7 @@ function changeLook(next: Appearance): void {
 
 /** Tela da partida (a mesa de jogo). O lobby da mesa fica no salão. */
 function roomScreen(room: RoomView): HTMLElement {
+  if (room.gameId === 'telefone' && state.tel) return telGameScreen(room, state.tel);
   if (room.gameId === 'xadrez' && state.chess) return chessGameScreen(room, state.chess);
   if (room.gameId === 'presidente' && state.pres) return presGameScreen(room, state.pres);
   if (room.gameId === 'uno' && state.game) return gameScreen(room, state.game);
@@ -1926,6 +1943,15 @@ function gameScreen(room: RoomView, game: GameView): HTMLElement {
   );
 }
 
+function resetTel(): void {
+  state.tel = null;
+  state.telAt = 0;
+  state.telText = '';
+  state.telAlbum = 0;
+  state.telAutoKey = '';
+  padReset();
+}
+
 function resetChess(): void {
   state.chess = null;
   state.chessSel = null;
@@ -2029,6 +2055,84 @@ function chessGameScreen(room: RoomView, view: ChessView): HTMLElement {
     },
   });
 }
+
+// ---------------------------------------------------------------- Telefone Sem Fio
+
+const telTotalMs = (kind: TelView['kind']): number => (kind === 'draw' ? TEL_DRAW_MS : kind === 'prompt' ? TEL_PROMPT_MS : TEL_WRITE_MS);
+
+async function telAct(action: Parameters<typeof api.tel>[0]): Promise<boolean> {
+  if (state.busy) return false;
+  state.busy = true;
+  const res = await api.tel(action);
+  state.busy = false;
+  if (!res.ok) setError(res.message);
+  else setError(null);
+  render();
+  return res.ok;
+}
+
+/** Envia a sua parte da etapa (botão "Pronto" ou envio automático quando o tempo acaba). */
+function telSubmit(auto: boolean): void {
+  const v = state.tel;
+  if (!v || v.phase !== 'play' || v.submitted) return;
+  if (v.kind === 'draw') {
+    void telAct({ type: 'submit_draw', strokes: padStrokes() });
+  } else {
+    if (!auto && !state.telText.trim()) {
+      setError(v.kind === 'prompt' ? 'Escolha uma sugestão ou escreva uma frase.' : 'Escreva uma descrição.');
+      render();
+      return;
+    }
+    void telAct({ type: 'submit_text', text: state.telText });
+  }
+}
+
+function telGameScreen(room: RoomView, view: TelView): HTMLElement {
+  const nameOf = (id: string): string => room.players.find((p) => p.id === id)?.nickname ?? 'Alguém';
+  return telScreen(
+    {
+      room,
+      view,
+      brand: gameBrand('telefone'),
+      banner: banner(),
+      busy: state.busy,
+      extra: [rulebookButton('telefone')],
+      text: state.telText,
+      album: state.telAlbum,
+      viewAt: state.telAt,
+      name: nameOf,
+      onText: (v) => { state.telText = v; },
+      onPick: (o) => { state.telText = o; render(); },
+      onReroll: () => { state.telText = ''; void telAct({ type: 'reroll' }); },
+      onSubmitText: () => telSubmit(false),
+      onSubmitDraw: () => telSubmit(false),
+      onColor: (c) => { padSetColor(c); render(); },
+      onWidth: (w) => { padSetWidth(w); if (w >= 0) render(); },
+      onUndo: () => { padUndo(); render(); },
+      onClear: () => { padClear(); render(); },
+      onNext: () => void telAct({ type: 'reveal_next' }),
+      onAlbum: (i) => { state.telAlbum = i; render(); },
+      onLobby: () => void backToLobby(),
+      onLeave: () => void leaveRoom(),
+      onHall: () => { state.tableView = false; render(); },
+    },
+    state.session?.playerId ?? '',
+  );
+}
+
+/** Cronômetro da etapa e envio automático quando o tempo acaba (o servidor espera 6 s por ele). */
+setInterval(() => {
+  const v = state.tel;
+  if (!v || v.phase !== 'play') return;
+  updateTelTimer(v, state.telAt, telTotalMs(v.kind));
+  if (v.submitted) return;
+  const left = telMsLeft(v, state.telAt);
+  const key = `${v.step}`;
+  if (left === 0 && state.telAutoKey !== key && !padIsStroking()) {
+    state.telAutoKey = key;
+    telSubmit(true);
+  }
+}, 250);
 
 /** Tela do Presidente: monta a mesa gráfica e entrega o resto para presidente/screen.ts. */
 function presGameScreen(room: RoomView, view: PresView): HTMLElement {
@@ -2141,15 +2245,20 @@ let pressedAt = 0;
 let renderPending = false;
 const PRESS_MAX_MS = 1500; // se a soltura se perder (soltou fora da janela), não trava a tela
 // O tabuleiro de xadrez cuida do próprio clique/arrasto (ponteiro na janela), então não adia redesenhos.
-document.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement | null)?.closest?.('.chess-board')) return; pressedAt = Date.now(); }, true);
+document.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement | null)?.closest?.('.chess-board, .tel-pad')) return; pressedAt = Date.now(); }, true);
 const released = (): void => {
   pressedAt = 0;
   if (renderPending) setTimeout(() => { if (renderPending && pressedAt === 0) render(); }, 0); // depois do "click"
 };
+padOnStrokeEnd(() => render()); // também atualiza Desfazer/Limpar
 document.addEventListener('pointerup', released, true);
 document.addEventListener('pointercancel', released, true);
 
 function render(): void {
+  if (padIsStroking()) {
+    renderPending = true; // não troca a tela no meio de um traço; refaz quando o traço terminar
+    return;
+  }
   if (pressedAt !== 0 && Date.now() - pressedAt < PRESS_MAX_MS) {
     renderPending = true;
     setTimeout(() => { if (renderPending) render(); }, PRESS_MAX_MS - (Date.now() - pressedAt) + 20);
@@ -2253,6 +2362,7 @@ socket.on('room:update', (room) => {
       state.pres = null;
       state.presSelection = [];
       resetChess();
+      resetTel();
       table.reset();
       presTable.reset();
       state.selection = emptySelection();
@@ -2290,6 +2400,22 @@ socket.on('chess:state', (view) => {
   if (state.chessSel !== null && !view.legal[state.chessSel]) state.chessSel = null;
   if (view.phase !== 'playing' || view.turn !== view.yourColor) state.chessPromo = null;
   if (view.phase !== 'playing') state.chessResign = false;
+  render();
+});
+
+socket.on('tel:state', (view) => {
+  if (!state.session) return;
+  const prev = state.tel;
+  // Etapa nova (ou partida nova): começa com o quadro e o texto limpos.
+  if (!prev || prev.step !== view.step || prev.phase !== view.phase) {
+    state.telText = '';
+    state.telAutoKey = '';
+    if (!prev || prev.step !== view.step || view.phase !== 'play') padReset();
+    if (view.phase === 'finished') state.telAlbum = 0;
+  }
+  if (view.phase === 'reveal' || view.phase === 'finished') state.telAutoKey = '';
+  state.tel = view;
+  state.telAt = Date.now();
   render();
 });
 

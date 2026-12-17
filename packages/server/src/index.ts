@@ -17,6 +17,7 @@ import type {
   VoiceIceServer,
   MediaState,
   ChessAction,
+  TelAction,
   PresAction,
   ServerToClientEvents,
   StealKind,
@@ -24,6 +25,12 @@ import type {
 import {
   applyAction,
   applyChessAction,
+  applyTelAction,
+  createTelefone,
+  getTelView,
+  msUntilTelTick,
+  removeTelPlayer,
+  tickTelefone,
   applyPresAction,
   closeUnoWindow,
   createChess,
@@ -40,7 +47,7 @@ import {
   removePresPlayer,
   tickChess,
 } from '@boteco/engine';
-import type { ChessState, GameState, PresState } from '@boteco/engine';
+import type { ChessState, GameState, PresState, TelState } from '@boteco/engine';
 import { HallManager } from './hall.ts';
 import { ReservedManager, createStoreFromEnv } from './reserved.ts';
 import type { HallRecord } from './hall.ts';
@@ -72,6 +79,10 @@ const games = new Map<string, GameState>();
 const presGames = new Map<string, PresState>();
 /** Partidas de xadrez (uma por sala cujo jogo é o xadrez). */
 const chessGames = new Map<string, ChessState>();
+/** Partidas do Telefone Sem Fio (uma por sala cujo jogo é o telefone). */
+const telGames = new Map<string, TelState>();
+/** Temporizadores de fim de etapa do Telefone Sem Fio (um por sala). */
+const telTimers = new Map<string, ReturnType<typeof setTimeout>>();
 /** Fila do BarTube de cada salão (só na memória): continua tocando quando uma partida começa. */
 const media = new MediaManager({ fetchTitle: youtubeTitle });
 /** Vencedor da última partida de cada sala: ele começa a próxima ("jogar de novo"). */
@@ -176,7 +187,7 @@ const httpServer = createServer((req, res) => {
 // ------------------------------------------------------------------ Socket.IO
 
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
-  maxHttpBufferSize: 10_000, // nenhum payload legítimo chega perto disso
+  maxHttpBufferSize: 160_000, // só o desenho do Telefone Sem Fio chega perto disso (cleanStrokes limita a 8 mil pontos)
   pingInterval: 10_000,
   pingTimeout: 10_000,
   cors: CORS_ORIGIN ? { origin: CORS_ORIGIN.split(',') } : undefined,
@@ -345,9 +356,45 @@ function settleChess(room: RoomRecord): void {
   for (const p of room.players) if (!p.abandoned) sendChessTo(p.socketId, game, p.id);
 }
 
+/** Envia a um jogador a SUA visão do Telefone Sem Fio (só o que ele pode ver agora). */
+function sendTelTo(socketId: string | null, game: TelState, playerId: string): void {
+  if (!socketId) return;
+  const view = getTelView(game, playerId);
+  if (view) io.to(socketId).emit('tel:state', view);
+}
+
+/** Agenda o fechamento da etapa (prazo + tolerância): o servidor é quem manda no tempo. */
+function scheduleTel(room: RoomRecord, game: TelState): void {
+  const old = telTimers.get(room.code);
+  if (old) clearTimeout(old);
+  telTimers.delete(room.code);
+  const left = msUntilTelTick(game, Date.now());
+  if (left === null) return;
+  const timer = setTimeout(() => {
+    telTimers.delete(room.code);
+    const g = telGames.get(room.code);
+    if (!g || g !== game) return;
+    tickTelefone(g, Date.now());
+    settleTel(room);
+  }, left + 25);
+  telTimers.set(room.code, timer);
+}
+
+/** Depois de QUALQUER mudança no Telefone Sem Fio: registra o fim e envia as visões. */
+function settleTel(room: RoomRecord): void {
+  const game = telGames.get(room.code);
+  if (!game) return;
+  const wasPlaying = room.status === 'playing';
+  if (game.phase === 'finished') rooms.markFinished(room);
+  scheduleTel(room, game);
+  if (wasPlaying && room.status !== 'playing') broadcast(room);
+  for (const p of room.players) if (!p.abandoned) sendTelTo(p.socketId, game, p.id);
+}
+
 /** Reconcilia a partida da sala, seja qual for o jogo. */
 function settleRoom(room: RoomRecord): void {
-  if (room.gameId === 'xadrez') settleChess(room);
+  if (room.gameId === 'telefone') settleTel(room);
+  else if (room.gameId === 'xadrez') settleChess(room);
   else if (room.gameId === 'presidente') settlePres(room);
   else settle(room);
 }
@@ -356,6 +403,10 @@ function dropGame(code: string, forgetWinner = true): void {
   games.delete(code);
   presGames.delete(code);
   chessGames.delete(code);
+  telGames.delete(code);
+  const telTimer = telTimers.get(code);
+  if (telTimer) clearTimeout(telTimer);
+  telTimers.delete(code);
   const flag = chessFlags.get(code);
   if (flag) clearTimeout(flag);
   chessFlags.delete(code);
@@ -444,6 +495,8 @@ function leaveSeat(token: string): { ok: boolean; code?: string; message?: strin
   if (pres && playerId) removePresPlayer(pres, playerId);
   const chess = chessGames.get(room.code);
   if (chess && playerId) removeChessPlayer(chess, playerId);
+  const tel = telGames.get(room.code);
+  if (tel && playerId) removeTelPlayer(tel, playerId);
   broadcast(room);
   settleRoom(room);
   return { ok: true, code };
@@ -457,6 +510,8 @@ function resendGameState(socket: GameSocket, room: RoomRecord, player: PlayerRec
   if (pres) sendPresTo(socket.id, pres, player.id);
   const chess = chessGames.get(room.code);
   if (chess) sendChessTo(socket.id, chess, player.id);
+  const tel = telGames.get(room.code);
+  if (tel) sendTelTo(socket.id, tel, player.id);
 }
 
 function unbind(socket: GameSocket, code: string): void {
@@ -909,7 +964,9 @@ io.on('connection', (socket: GameSocket) => {
       const room = res.value.room;
       const seated = room.players.filter((p) => !p.abandoned).map((p) => p.id);
       const firstPlayerId = lastWinners.get(room.code) ?? null;
-      if (room.gameId === 'xadrez') {
+      if (room.gameId === 'telefone') {
+        telGames.set(room.code, createTelefone(seated));
+      } else if (room.gameId === 'xadrez') {
         // Jo-Ken-Po decide quem escolhe a cor; o relógio (se houver) só corre depois disso.
         const [a, b] = seated as [string, string];
         chessGames.set(room.code, createChess(a, b, { rps: true, clock: room.clock === 'classic' }));
@@ -953,6 +1010,8 @@ io.on('connection', (socket: GameSocket) => {
       if (pres) removePresPlayer(pres, removedId);
       const chess = chessGames.get(room.code);
       if (chess) removeChessPlayer(chess, removedId);
+      const tel = telGames.get(room.code);
+      if (tel) removeTelPlayer(tel, removedId);
       reply(ack, { ok: true });
       broadcast(room);
       settleRoom(room);
@@ -1167,6 +1226,25 @@ io.on('connection', (socket: GameSocket) => {
     }),
   );
 
+  /** Ação do Telefone Sem Fio (enviar frase ou desenho, trocar sugestões, avançar a revelação). */
+  socket.on(
+    'tel:act',
+    guard((payload: TelAction, ack: unknown) => {
+      const token = tokenOf(socket);
+      const entry = token ? rooms.getByToken(token) : undefined;
+      if (!entry) return reply(ack, failure('NOT_IN_ROOM', 'Você não está em nenhuma sala.'));
+      const { room, player } = entry;
+      const game = telGames.get(room.code);
+      if (!game || room.gameId !== 'telefone' || room.status !== 'playing') {
+        return reply(ack, failure('WRONG_STATE', 'Não há partida em andamento.'));
+      }
+      const res = applyTelAction(game, player.id, payload);
+      if (!res.ok) return reply(ack, failure(res.code, res.message));
+      reply(ack, { ok: true });
+      settleTel(room);
+    }),
+  );
+
   socket.on('disconnect', () => {
     const room = rooms.disconnect(socket.id);
     if (room) broadcast(room);
@@ -1215,7 +1293,7 @@ const sweeper = setInterval(() => {
     if (hallSigs.get(hall.code) !== sig) broadcastHall(hall);
   }
   // Partidas de salas que deixaram de existir.
-  for (const code of [...games.keys(), ...presGames.keys(), ...chessGames.keys()]) {
+  for (const code of [...games.keys(), ...presGames.keys(), ...chessGames.keys(), ...telGames.keys()]) {
     if (!rooms.get(code)) dropGame(code);
   }
   for (const code of lastWinners.keys()) {
@@ -1225,7 +1303,7 @@ const sweeper = setInterval(() => {
 sweeper.unref();
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Bar da Li (UNO, Presidente e Xadrez) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
+  console.log(`Bar da Li (UNO, Presidente, Xadrez e Telefone Sem Fio) no ar: http://localhost:${PORT} (cliente em ${CLIENT_DIST})`);
 });
 
 function shutdown(): void {

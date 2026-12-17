@@ -11,3 +11,4 @@
 - Decoração do Bar por tema (festa junina, Natal, futebol)  — a terceira opção de visual (Cabaré) foi feita na v21
 - ~~Lembrar o jogador: nome e visual salvos para voltar mais rápido~~ (feito na v19)
 - Chat de texto na sala, além da voz
+- ✅ Telefone Sem Fio do Bar (estilo Gartic Phone) feito na v23.

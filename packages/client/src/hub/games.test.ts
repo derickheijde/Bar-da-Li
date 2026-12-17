@@ -6,8 +6,8 @@ import { drawSalon } from '../art/salon.ts';
 import { GAMES, findGame } from './games.ts';
 
 describe('salão e lista de jogos', () => {
-  it('a lista traz UNO, Presidente e Xadrez, cada um com nome e ícone', () => {
-    assert.equal(GAMES.length, 3);
+  it('a lista traz UNO, Presidente, Xadrez e Telefone Sem Fio, cada um com nome e ícone', () => {
+    assert.equal(GAMES.length, 4);
     assert.equal(GAMES[0]!.name, 'UNO — Regras do Bar');
     assert.equal(GAMES[1]!.name, 'Presidente — Regras do Bar');
     for (const g of GAMES) assert.ok(g.icon.length > 0);
@@ -16,6 +16,8 @@ describe('salão e lista de jogos', () => {
     assert.equal(findGame('presidente')?.id, 'presidente');
     assert.equal(GAMES[2]!.name, 'Xadrez do Bar');
     assert.equal(findGame('xadrez')?.id, 'xadrez');
+    assert.equal(GAMES[3]!.name, 'Telefone Sem Fio do Bar');
+    assert.equal(findGame('telefone')?.id, 'telefone');
     assert.equal(findGame('damas'), undefined);
   });
 

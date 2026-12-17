@@ -7,6 +7,7 @@ import type {
   Color,
   Appearance,
   ChessAction,
+  TelAction,
   GameId,
   ChessClockMode,
   GameMode,
@@ -50,6 +51,7 @@ function newActionId(): string {
 }
 
 /** Ação do xadrez sem o actionId (ele é gerado no envio). */
+export type TelInput = TelAction extends infer A ? (A extends { actionId: string } ? Omit<A, 'actionId'> : never) : never;
 export type ChessInput = ChessAction extends infer A ? (A extends { actionId: string } ? Omit<A, 'actionId'> : never) : never;
 
 export const api = {
@@ -64,6 +66,7 @@ export const api = {
     request(() => t().emitWithAck('game:hc', { ...payload, actionId: newActionId() } as Parameters<ClientToServerEvents['game:hc']>[0])),
   setClock: (clock: ChessClockMode) => request(() => t().emitWithAck('room:clock', { clock })),
   setMode: (mode: GameMode) => request(() => t().emitWithAck('room:mode', { mode })),
+  tel: (action: TelInput) => request(() => t().emitWithAck('tel:act', { ...action, actionId: newActionId() } as TelAction)),
   chess: (action: ChessInput) =>
     request(() => t().emitWithAck('chess:act', { ...action, actionId: newActionId() } as ChessAction)),
   presPlay: (cardIds: string[]) =>

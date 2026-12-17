@@ -25,14 +25,15 @@ export const NICKNAME_MAX_LENGTH = 16;
 export const AVATAR_COUNT = 12;
 
 /** Jogos que o Bar da Li oferece. */
-export type GameId = 'uno' | 'presidente' | 'xadrez';
-export const GAME_IDS: readonly GameId[] = ['uno', 'presidente', 'xadrez'];
+export type GameId = 'uno' | 'presidente' | 'xadrez' | 'telefone';
+export const GAME_IDS: readonly GameId[] = ['uno', 'presidente', 'xadrez', 'telefone'];
 
 /** Mínimo e máximo de jogadores de cada jogo. */
 export const GAME_LIMITS: Readonly<Record<GameId, { min: number; max: number }>> = {
   uno: { min: 2, max: 6 },
   presidente: { min: 2, max: 6 },
   xadrez: { min: 2, max: 2 },
+  telefone: { min: 2, max: 12 },
 };
 export const isGameId = (v: unknown): v is GameId => typeof v === 'string' && (GAME_IDS as readonly string[]).includes(v);
 
@@ -137,6 +138,7 @@ export type Ack<T extends object = object> =
 import type { Color, GameMode, GameView, StealKind } from './game.ts';
 import type { PresView } from './presidente.ts';
 import type { ChessAction, ChessClockMode, ChessView } from './chess.ts';
+import type { TelAction, TelView } from './telefone.ts';
 
 /** Payload do cliente: a ação do xadrez sem o `actionId` obrigatório do tipo (ele vai junto). */
 export type ChessActionPayload = ChessAction;
@@ -157,6 +159,8 @@ export interface ClientToServerEvents {
   'game:report': (payload: { actionId: string; targetId: string }, ack: (res: Ack) => void) => void;
   /** Xadrez: uma ação (lance, desistir, empate). O servidor valida tudo. */
   'chess:act': (payload: ChessActionPayload, ack: (res: Ack) => void) => void;
+  /** Telefone Sem Fio: enviar frase/desenho, trocar sugestões, avançar a revelação. */
+  'tel:act': (payload: TelAction, ack: (res: Ack) => void) => void;
   'pres:play': (payload: { actionId: string; cardIds: string[] }, ack: (res: Ack) => void) => void;
   'pres:pass': (payload: { actionId: string }, ack: (res: Ack) => void) => void;
   /** O Presidente/Vice-presidente devolve cartas de sua escolha na troca. */
@@ -251,6 +255,7 @@ export interface ServerToClientEvents {
   /** Visão privada do Presidente: cada jogador recebe a sua. */
   'pres:state': (view: PresView) => void;
   'chess:state': (view: ChessView) => void;
+  'tel:state': (view: TelView) => void;
   /** Estado da fila do BarTube (enviado a quem entra e a cada mudança). */
   'media:state': (state: MediaState) => void;
   /** Quem está no chat de voz (ids de quem está no salão). */

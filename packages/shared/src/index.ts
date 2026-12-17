@@ -10,3 +10,4 @@ export * from './hall.ts';
 export * from './reserved.ts';
 export * from './voice.ts';
 export * from './hallmap.ts';
+export * from './telefone.ts';

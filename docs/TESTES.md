@@ -131,3 +131,4 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 - `themes.test.ts` e `theme.test.ts` cobrem o novo tema automaticamente (salão e mesa para 2 a 6, luzes só com halos, cartas, ciclo do botão). Interface real: `run18` (tema carregado, botão gira pelos 3 visuais, xadrez e livro de regras no cabaré); `run9` atualizado para o ciclo de 3 visuais.
 
 - v22: run19 (Mesas Reservadas, 22 verificações); server reserved.test.ts (18); client reserved/profile tests.
+- v23: engine `telefone.test.ts` (13); harness run20 (Telefone Sem Fio, 3 jogadores em 3 telas, 20 verificações).

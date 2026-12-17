@@ -1,4 +1,4 @@
-import { CHESS_NAME, GAME_NAME, PRESIDENTE_NAME } from '@boteco/shared';
+import { CHESS_NAME, GAME_NAME, PRESIDENTE_NAME, TELEFONE_NAME } from '@boteco/shared';
 import type { GameId } from '@boteco/shared';
 
 /** Jogos disponíveis para escolher numa mesa do salão. Para adicionar um jogo novo, basta incluir aqui. */
@@ -13,6 +13,7 @@ export const GAMES: readonly GameEntry[] = [
   { id: 'uno', name: GAME_NAME, icon: '🃏', description: '2 a 6 jogadores · cartas, cerveja e rivalidade' },
   { id: 'presidente', name: PRESIDENTE_NAME, icon: '👑', description: '2 a 6 jogadores · cubra a mesa, suba de cargo' },
   { id: 'xadrez', name: CHESS_NAME, icon: '♟️', description: '2 jogadores · regras oficiais, xeque-mate e placar de peças' },
+  { id: 'telefone', name: TELEFONE_NAME, icon: '🖍️', description: '2 a 12 jogadores · escreva, desenhe e passe adiante' },
 ];
 
 export const DEFAULT_GAME_ID: GameId = 'uno';

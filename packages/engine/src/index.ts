@@ -4,3 +4,4 @@ export * from './view.ts';
 export * from './presidente.ts';
 export * from './hardcore.ts';
 export * from './chess.ts';
+export * from './telefone.ts';

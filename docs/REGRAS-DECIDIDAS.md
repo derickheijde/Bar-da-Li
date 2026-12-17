@@ -303,3 +303,15 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - Limites: 300 mesas, 15 s entre reservas por origem, 6 senhas erradas/min por mesa, mesa sem uso por 120 dias expira.
 - Link/código funcionam como no salão normal; a senha não vai no link.
 - Tela de entrada em 3 setores: Você · Salão rápido · Mesas Reservadas (lado a lado em tela larga).
+
+## Telefone Sem Fio do Bar (v23, estilo Gartic Phone)
+- 2 a 12 jogadores por mesa. Cada jogador começa um álbum; os álbuns passam de mão em mão (o álbum i vai para o jogador seguinte a cada etapa), alternando: frase → desenho → descrição → desenho…
+- Etapas = nº de jogadores, no máximo 8 (um álbum nunca volta a quem já o viu). Com 12 jogadores são 8 etapas.
+- Etapa 1: 3 sugestões de frase (banco em português, sem repetir entre jogadores; até 3 trocas) **ou** frase digitada livremente (80 caracteres).
+- Tempos: frase 45 s, desenho 80 s, descrição 45 s. A etapa fecha quando todos enviam ou o prazo passa (+6 s de tolerância para o envio automático do que está na tela).
+- Sem envio: desenho em branco / "(sem resposta)"; na frase inicial vale a 1ª sugestão.
+- Privacidade: cada jogador só recebe a última entrada do álbum que está com ele; álbuns completos só na revelação.
+- Revelação: álbum por álbum, entrada por entrada; o dono do álbum controla o "Próximo" (se sair ou demorar 45 s, qualquer um avança). No fim, todos podem rever todos os álbuns.
+- Desenho: quadro 1000×750, 16 cores (a última é a borracha), 4 espessuras, desfazer e limpar; limites de 300 traços / 8.000 pontos (validados no servidor).
+- Quem sai no meio deixa as etapas em branco; com menos de 2 jogadores vai direto à revelação do que existe.
+- Mesas com mais de 6 jogadores: os assentos 7 a 12 aparecem em pé ao redor do salão (a mesa desenhada tem 6 cadeiras).
