@@ -15,7 +15,13 @@ import {
   isWildKind,
   normalizeRoomCode,
   randomAppearance,
+  validateTableName,
+  validateTablePassword,
+  TABLE_NAME_MIN,
+  TABLE_NAME_MAX,
+  TABLE_PASSWORD_MAX,
 } from '@boteco/shared';
+import type { ReservedSummary } from '@boteco/shared';
 import type { Appearance, Card, ChessClockMode, ChessView, Color, GameId, GameMode, GameView, HardcoreReportItem, StealKind, HallJoinedPayload, HallView, JoinedPayload, PresView, RoomView, SessionInfo, VoiceSignal } from '@boteco/shared';
 import type { HallSession } from '@boteco/shared';
 import { h } from './dom.ts';
@@ -57,7 +63,8 @@ import { VoiceChat } from './voice/voice.ts';
 import { rulebookButton } from './rulebook/book.ts';
 import { Legal, themeLabel } from './legal/legal.ts';
 import { setTheme, toggleTheme } from './theme.ts';
-import { forgetProfile, hasSavedProfile, loadLastCode, saveLastCode } from './profile.ts';
+import { forgetProfile, hasSavedProfile, loadLastCode, loadOwnerKey, saveLastCode, saveOwnerKey } from './profile.ts';
+import { filterTables, isFull, seatsLabel } from './reserved.ts';
 import './style.css';
 
 const AVATARS = ['🍺', '🍻', '🧉', '⚽', '🎲', '🥃', '🍢', '🍤', '🎸', '🕺', '🐓', '🐶'];
@@ -121,6 +128,16 @@ const state = {
   showHistory: false,
   /** Mesa do salão em que a pessoa tocou (abre a lista de jogos). */
   pickTable: null as number | null,
+  /** Mesas Reservadas (lista da entrada) e janelas relacionadas. */
+  reserved: { list: [] as ReservedSummary[], persistent: true, loaded: false, loading: false, failed: false, query: '' },
+  rModal: null as
+    | null
+    | { kind: 'reserve' }
+    | { kind: 'password'; code: string; name: string; wrong: boolean }
+    | { kind: 'ownerkey'; code: string; name: string; key: string }
+    | { kind: 'manage' }
+    | { kind: 'claim' },
+  rForm: { name: '', pass: '', joinPass: '', newName: '', newPass: '', claim: '', delAsk: false, error: null as string | null },
 };
 
 /** Código vindo do link de convite (?sala=ABCDE). */
@@ -274,7 +291,11 @@ function leaveToHome(notice: string | null): void {
   state.showLook = false;
   state.notice = notice;
   state.copied = false;
+  state.rModal = null;
+  state.rForm.delAsk = false;
+  state.rForm.error = null;
   setUrlForRoom(null);
+  void loadReserved();
 }
 
 async function createHall(): Promise<void> {
@@ -292,7 +313,7 @@ async function createHall(): Promise<void> {
   render();
 }
 
-async function joinHall(fixedCode?: string): Promise<void> {
+async function joinHall(fixedCode?: string, password?: string): Promise<void> {
   if (state.busy) return;
   const code = normalizeRoomCode(fixedCode ?? state.code);
   if (!code) {
@@ -303,13 +324,19 @@ async function joinHall(fixedCode?: string): Promise<void> {
   state.busy = true;
   setError(null);
   render();
-  const res = await api.hallJoin(code, state.nickname, state.look);
+  const res = await api.hallJoin(code, state.nickname, state.look, password);
   state.busy = false;
   if (res.ok) {
+    state.rModal = null;
+    state.rForm.joinPass = '';
     enterHall(res);
     playSfx('hallEnter');
-  }
-  else {
+  } else if (res.code === 'PASSWORD_REQUIRED' || res.code === 'WRONG_PASSWORD') {
+    const known = state.reserved.list.find((t) => t.code === code);
+    state.rModal = { kind: 'password', code, name: known?.name ?? `Mesa ${code}`, wrong: res.code === 'WRONG_PASSWORD' };
+    state.rForm.joinPass = '';
+    state.rForm.error = res.code === 'WRONG_PASSWORD' ? res.message : null;
+  } else {
     if (res.code === 'HALL_NOT_FOUND' && code === state.lastCode) {
       state.lastCode = '';
       saveLastCode('');
@@ -317,6 +344,162 @@ async function joinHall(fixedCode?: string): Promise<void> {
     setError(res.message);
   }
   render();
+}
+
+// ---------------------------------------------------------------- mesas reservadas
+
+async function loadReserved(): Promise<void> {
+  if (state.reserved.loading) return;
+  state.reserved.loading = true;
+  const res = await api.reservedList();
+  state.reserved.loading = false;
+  if (res.ok) {
+    state.reserved.list = res.tables;
+    state.reserved.persistent = res.persistent;
+    state.reserved.loaded = true;
+    state.reserved.failed = false;
+  } else {
+    state.reserved.failed = true;
+  }
+  if (!state.hall && !pressedRecently()) render();
+}
+
+function pressedRecently(): boolean {
+  return pressedAt !== 0 && Date.now() - pressedAt < PRESS_MAX_MS;
+}
+
+function openReserve(): void {
+  state.rForm.name = '';
+  state.rForm.pass = '';
+  state.rForm.error = null;
+  state.rModal = { kind: 'reserve' };
+  render();
+}
+
+function closeReservedModal(): void {
+  state.rModal = null;
+  state.rForm.error = null;
+  state.rForm.delAsk = false;
+  render();
+}
+
+function joinReserved(t: ReservedSummary): void {
+  if (t.locked) {
+    state.rModal = { kind: 'password', code: t.code, name: t.name, wrong: false };
+    state.rForm.joinPass = '';
+    state.rForm.error = null;
+    render();
+  } else void joinHall(t.code);
+}
+
+async function reserveTable(): Promise<void> {
+  if (state.busy) return;
+  const name = validateTableName(state.rForm.name);
+  if (!name.ok) { state.rForm.error = name.message; render(); return; }
+  const pass = validateTablePassword(state.rForm.pass);
+  if (!pass.ok) { state.rForm.error = pass.message; render(); return; }
+  if (!state.nickname.trim()) { state.rForm.error = 'Escreva seu apelido antes de reservar a mesa.'; render(); return; }
+  state.busy = true;
+  state.rForm.error = null;
+  render();
+  const res = await api.reservedCreate(name.value, pass.value, state.nickname, state.look);
+  state.busy = false;
+  if (res.ok) {
+    saveOwnerKey(res.hall.code, res.ownerKey);
+    const keyInfo = { kind: 'ownerkey' as const, code: res.hall.code, name: name.value, key: res.ownerKey };
+    enterHall(res);
+    playSfx('hallEnter');
+    state.rModal = keyInfo;
+  } else {
+    state.rForm.error = res.message;
+  }
+  render();
+}
+
+async function manageSave(): Promise<void> {
+  const hall = state.hall;
+  if (!hall?.reserved || state.busy) return;
+  const key = loadOwnerKey(hall.code);
+  const patch: { name?: string; password?: string | null } = {};
+  if (state.rForm.newName.trim()) {
+    const n = validateTableName(state.rForm.newName);
+    if (!n.ok) { state.rForm.error = n.message; render(); return; }
+    patch.name = n.value;
+  }
+  if (state.rForm.newPass !== '') {
+    const p = validateTablePassword(state.rForm.newPass);
+    if (!p.ok) { state.rForm.error = p.message; render(); return; }
+    patch.password = p.value;
+  }
+  if (Object.keys(patch).length === 0) { state.rForm.error = 'Nada para mudar: escreva um novo nome ou uma nova senha.'; render(); return; }
+  state.busy = true;
+  state.rForm.error = null;
+  render();
+  const res = await api.reservedUpdate(hall.code, key, patch);
+  state.busy = false;
+  if (res.ok) {
+    state.rForm.newName = '';
+    state.rForm.newPass = '';
+    state.rModal = null;
+    state.notice = 'Mesa atualizada.';
+  } else state.rForm.error = res.message;
+  render();
+}
+
+async function manageMakePublic(): Promise<void> {
+  const hall = state.hall;
+  if (!hall?.reserved || state.busy) return;
+  state.busy = true;
+  state.rForm.error = null;
+  render();
+  const res = await api.reservedUpdate(hall.code, loadOwnerKey(hall.code), { password: null });
+  state.busy = false;
+  if (res.ok) {
+    state.rModal = null;
+    state.notice = 'A mesa agora é pública (sem senha).';
+  } else state.rForm.error = res.message;
+  render();
+}
+
+async function manageDelete(): Promise<void> {
+  const hall = state.hall;
+  if (!hall?.reserved || state.busy) return;
+  if (!state.rForm.delAsk) { state.rForm.delAsk = true; render(); return; }
+  state.busy = true;
+  state.rForm.error = null;
+  render();
+  const res = await api.reservedDelete(hall.code, loadOwnerKey(hall.code));
+  state.busy = false;
+  if (res.ok) {
+    saveOwnerKey(hall.code, '');
+    state.rModal = null;
+    state.rForm.delAsk = false;
+    state.notice = 'Reserva cancelada. O salão continua aberto até todos saírem.';
+  } else state.rForm.error = res.message;
+  render();
+}
+
+function claimOwner(): void {
+  const hall = state.hall;
+  if (!hall?.reserved) return;
+  const key = state.rForm.claim.trim();
+  if (key.length < 8) { state.rForm.error = 'Cole a chave de dono inteira.'; render(); return; }
+  saveOwnerKey(hall.code, key);
+  state.rForm.claim = '';
+  state.rForm.error = null;
+  state.rModal = { kind: 'manage' };
+  render();
+}
+
+async function copyText(text: string, ask: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    state.copied = true;
+    render();
+    setTimeout(() => { state.copied = false; render(); }, 1800);
+  } catch {
+    window.prompt(ask, text);
+  }
 }
 
 /** Apaga o que este navegador guarda do jogador (apelido, personagem, visual, som, último salão). */
@@ -550,9 +733,15 @@ function hallScreen(hall: HallView): HTMLElement {
         'section',
         { class: 'hall-bar' },
         h('button', { type: 'button', class: 'secondary leave-hall', disabled: state.busy, onClick: () => void leaveHall() }, '🚪 Sair do salão'),
-        h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
+        hall.reserved
+          ? h('span', { class: 'hall-code reserved-name' }, `🍷 ${hall.reserved.name}${hall.reserved.locked ? ' 🔒' : ''} · `, h('strong', {}, hall.code))
+          : h('span', { class: 'hall-code' }, 'Salão ', h('strong', {}, hall.code)),
         h('span', { class: 'muted small' }, `${hall.members.length}/${hall.maxMembers} no salão`),
-        h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : 'Copiar link do salão'),
+        h('button', { type: 'button', class: 'secondary', onClick: () => void copyInvite() }, state.copied ? '✔ Link copiado!' : hall.reserved ? 'Copiar link da mesa' : 'Copiar link do salão'),
+        hall.reserved &&
+          (loadOwnerKey(hall.code)
+            ? h('button', { type: 'button', class: 'secondary', onClick: () => { state.rForm.error = null; state.rModal = { kind: 'manage' }; render(); } }, '⚙️ Gerenciar')
+            : h('button', { type: 'button', class: 'link-btn', title: 'Tenho a chave de dono desta mesa', onClick: () => { state.rForm.error = null; state.rModal = { kind: 'claim' }; render(); } }, '🔑 Sou o dono')),
       ),
     ),
     banner(),
@@ -585,6 +774,7 @@ function hallScreen(hall: HallView): HTMLElement {
     ),
     state.pickTable !== null && tableModal(hall, state.pickTable),
     state.showLook && lookModal(),
+    state.rModal && reservedModal(),
   );
 }
 
@@ -784,7 +974,7 @@ function banner(): HTMLElement | null {
   return null;
 }
 
-/** Entrada: apelido, personagem e o salão (criar um novo ou entrar pelo código/link). */
+/** Entrada: três setores (Você · Salão rápido · Mesas Reservadas); em tela larga ficam lado a lado. */
 function entryScreen(): HTMLElement {
   const nick = h('input', {
     id: 'nick',
@@ -822,60 +1012,257 @@ function entryScreen(): HTMLElement {
   const hasInvite = Boolean(inviteCode);
   const returning = !hasInvite && state.knownPlayer && state.nickname.trim() !== '';
   const quickCode = !hasInvite && state.lastCode ? state.lastCode : '';
+  const noNick = !state.nickname.trim();
+
+  const youCard = h(
+    'section',
+    { class: 'card sector sector-you', 'aria-label': 'Você' },
+    h('h2', {}, '👤 Você'),
+    h('label', { for: 'nick' }, 'Seu apelido'),
+    nick,
+    characterEditor(state.look, changeLook),
+    hasSavedProfile() &&
+      h(
+        'p',
+        { class: 'center forget' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `link-btn${state.forgetAsk ? ' danger' : ''}`,
+            title: 'Apaga deste aparelho o apelido, o personagem, o visual, o som e o último salão.',
+            onClick: () => {
+              if (state.forgetAsk) forgetMe();
+              else {
+                state.forgetAsk = true;
+                render();
+              }
+            },
+          },
+          state.forgetAsk ? 'Confirmar: esquecer meus dados' : 'Não sou eu / esquecer meus dados neste aparelho',
+        ),
+      ),
+  );
+
+  const quickCard = h(
+    'section',
+    { class: 'card sector sector-quick', 'aria-label': 'Salão rápido' },
+    h('h2', {}, '🍻 Salão rápido'),
+    h('p', { class: 'muted small' }, 'Salão de uma noite só: abre, joga e some quando todos saírem.'),
+    hasInvite && h('p', { class: 'invite-hint' }, `Você foi convidado para o salão `, h('strong', {}, inviteCode!), '.'),
+    quickCode &&
+      h(
+        'button',
+        { type: 'button', class: 'primary wide quick-return', disabled: state.busy || noNick, onClick: () => void joinHall(quickCode) },
+        `↩️ Voltar ao salão ${quickCode}`,
+      ),
+    h(
+      'form',
+      { class: 'join-form', onSubmit: submitJoin },
+      h('label', { for: 'code' }, 'Entrar com código'),
+      h('div', { class: 'row' }, code, h('button', { type: 'submit', class: hasInvite ? 'primary' : 'secondary', disabled: state.busy }, 'Entrar')),
+    ),
+    h('div', { class: 'divider' }, h('span', {}, 'ou')),
+    h(
+      'button',
+      { type: 'button', class: hasInvite ? 'secondary wide' : 'primary wide', disabled: state.busy, onClick: () => void createHall() },
+      'Criar salão',
+    ),
+    h('p', { class: 'muted small center' }, 'Cabem até 6 pessoas. Quem criar manda o link para os amigos.'),
+  );
 
   return h(
     'main',
-    { class: 'screen' },
+    { class: 'screen entry-screen' },
     brand(HUB_NAME, hasInvite ? 'Você foi convidado para o salão do bar.' : returning ? `Bem-vindo de volta, ${state.nickname.trim()}!` : 'Monte seu personagem e abra um salão para jogar com os amigos.'),
-    h(
-      'section',
-      { class: 'card' },
-      banner(),
-      hasInvite && h('p', { class: 'invite-hint' }, `Você foi convidado para o salão `, h('strong', {}, inviteCode!), '.'),
-      quickCode &&
-        h(
-          'button',
-          { type: 'button', class: 'primary wide quick-return', disabled: state.busy || !state.nickname.trim(), onClick: () => void joinHall(quickCode) },
-          `↩️ Voltar ao salão ${quickCode}`,
-        ),
-      h('label', { for: 'nick' }, 'Seu apelido'),
-      nick,
-      h('h2', {}, 'Seu personagem'),
-      characterEditor(state.look, changeLook),
+    banner(),
+    h('div', { class: 'entry-grid' }, youCard, quickCard, reservedCard(noNick)),
+    state.rModal && reservedModal(),
+  );
+}
+
+/** Setor "Mesas Reservadas": lista das mesas fixas + botão para reservar a sua. */
+function reservedCard(noNick: boolean): HTMLElement {
+  const r = state.reserved;
+  const shown = filterTables(r.list, r.query);
+  const rows = shown.map((t) => {
+    const full = isFull(t);
+    return h(
+      'li',
+      { class: `rtable${full ? ' full' : ''}` },
       h(
-        'form',
-        { class: 'join-form', onSubmit: submitJoin },
-        h('label', { for: 'code' }, 'Código do salão'),
-        h('div', { class: 'row' }, code, h('button', { type: 'submit', class: hasInvite ? 'primary' : 'secondary', disabled: state.busy }, 'Entrar')),
+        'div',
+        { class: 'rtable-info' },
+        h('strong', { class: 'rtable-name' }, t.locked ? `🔒 ${t.name}` : t.name),
+        h('small', { class: 'muted' }, `${seatsLabel(t)} · ${t.code}`),
       ),
-      h('div', { class: 'divider' }, h('span', {}, 'ou')),
       h(
         'button',
-        { type: 'button', class: hasInvite ? 'secondary wide' : 'primary wide', disabled: state.busy, onClick: () => void createHall() },
-        'Criar salão',
+        {
+          type: 'button',
+          class: 'secondary rtable-go',
+          disabled: state.busy || full || noNick,
+          title: noNick ? 'Escreva seu apelido primeiro.' : undefined,
+          onClick: () => joinReserved(t),
+        },
+        full ? 'Lotada' : 'Entrar',
       ),
-      h('p', { class: 'muted small center' }, 'No salão cabem até 6 pessoas. Quem criar manda o link para os amigos.'),
-      hasSavedProfile() &&
-        h(
-          'p',
-          { class: 'center forget' },
-          h(
-            'button',
-            {
-              type: 'button',
-              class: `link-btn${state.forgetAsk ? ' danger' : ''}`,
-              title: 'Apaga deste aparelho o apelido, o personagem, o visual, o som e o último salão.',
-              onClick: () => {
-                if (state.forgetAsk) forgetMe();
-                else {
-                  state.forgetAsk = true;
-                  render();
-                }
-              },
-            },
-            state.forgetAsk ? 'Confirmar: esquecer meus dados' : 'Não sou eu / esquecer meus dados neste aparelho',
-          ),
-        ),
+    );
+  });
+  return h(
+    'section',
+    { class: 'card sector sector-reserved', 'aria-label': 'Mesas Reservadas' },
+    h(
+      'div',
+      { class: 'sector-head' },
+      h('h2', {}, '🍷 Mesas Reservadas'),
+      h('button', { type: 'button', class: 'link-btn', title: 'Atualizar a lista', disabled: r.loading, onClick: () => void loadReserved() }, r.loading ? '…' : '↻ Atualizar'),
+    ),
+    h('p', { class: 'muted small' }, 'Salões fixos com nome (e senha, se o dono quiser). A mesa continua lá mesmo depois que todos saem.'),
+    r.list.length > 5 &&
+      h('input', {
+        id: 'rsearch',
+        type: 'search',
+        class: 'rsearch',
+        value: r.query,
+        placeholder: 'Buscar por nome ou código',
+        autocomplete: 'off',
+        onInput: (e: Event) => {
+          r.query = (e.target as HTMLInputElement).value;
+          render();
+        },
+      }),
+    !r.loaded && !r.failed && h('p', { class: 'muted center' }, 'Carregando as mesas…'),
+    r.failed && h('p', { class: 'muted center' }, 'Não deu para carregar a lista agora. Toque em ↻ Atualizar.'),
+    r.loaded && r.list.length === 0 && h('p', { class: 'muted center rtable-empty' }, 'Ainda não há mesas reservadas. Seja o primeiro!'),
+    r.loaded && r.list.length > 0 && shown.length === 0 && h('p', { class: 'muted center' }, 'Nenhuma mesa com esse nome.'),
+    rows.length > 0 && h('ul', { class: 'rtable-list' }, ...rows),
+    r.loaded && !r.persistent && h('p', { class: 'msg info small' }, 'Atenção: este servidor ainda não guarda as mesas de forma permanente; elas somem se ele reiniciar.'),
+    h('button', { type: 'button', class: 'primary wide reserve-btn', disabled: state.busy, onClick: openReserve }, '➕ Reservar uma mesa'),
+  );
+}
+
+function modalShell(label: string, ...children: Array<HTMLElement | false | null>): HTMLElement {
+  return h(
+    'div',
+    { class: 'modal-back', onClick: closeReservedModal },
+    h('div', { class: 'modal', role: 'dialog', 'aria-label': label, onClick: (e: Event) => e.stopPropagation() }, ...children),
+  );
+}
+
+function formError(): HTMLElement | null {
+  return state.rForm.error ? h('div', { class: 'msg error', role: 'alert' }, state.rForm.error) : null;
+}
+
+function textField(id: string, label: string, value: string, onInput: (v: string) => void, opts: { type?: string; placeholder?: string; max?: number } = {}): HTMLElement[] {
+  return [
+    h('label', { for: id }, label),
+    h('input', {
+      id,
+      type: opts.type ?? 'text',
+      value,
+      maxlength: opts.max,
+      placeholder: opts.placeholder,
+      autocomplete: 'off',
+      spellcheck: false,
+      onInput: (e: Event) => onInput((e.target as HTMLInputElement).value),
+    }),
+  ];
+}
+
+/** Janelas das Mesas Reservadas: reservar, senha, chave de dono, gerenciar, "sou o dono". */
+function reservedModal(): HTMLElement | null {
+  const m = state.rModal;
+  if (!m) return null;
+  const f = state.rForm;
+  const cancel = h('button', { type: 'button', class: 'secondary', onClick: closeReservedModal }, 'Cancelar');
+
+  if (m.kind === 'reserve') {
+    return modalShell(
+      'Reservar uma mesa',
+      h('h3', {}, '🍷 Reservar uma mesa'),
+      h('p', { class: 'muted small' }, 'Vira um salão fixo, com um nome e um código que você compartilha. Cabem 6 pessoas por vez.'),
+      formError(),
+      h(
+        'form',
+        { class: 'modal-form', onSubmit: (e: Event) => { e.preventDefault(); void reserveTable(); } },
+        ...textField('rname', `Nome da mesa (${TABLE_NAME_MIN}–${TABLE_NAME_MAX} letras)`, f.name, (v) => { f.name = v; }, { max: TABLE_NAME_MAX * 2, placeholder: 'Ex.: Turma da sexta' }),
+        ...textField('rpass', 'Senha (deixe vazio para mesa pública)', f.pass, (v) => { f.pass = v; }, { type: 'password', max: TABLE_PASSWORD_MAX * 2, placeholder: 'opcional' }),
+        !state.reserved.persistent && h('p', { class: 'msg info small' }, 'Este servidor ainda não guarda mesas de forma permanente: ela pode sumir se ele reiniciar.'),
+        h('div', { class: 'modal-actions' }, cancel, h('button', { type: 'submit', class: 'primary', disabled: state.busy }, 'Reservar e entrar')),
+      ),
+    );
+  }
+
+  if (m.kind === 'password') {
+    return modalShell(
+      'Senha da mesa',
+      h('h3', {}, `🔒 ${m.name}`),
+      h('p', { class: 'muted small' }, 'Esta mesa tem senha. Peça para quem reservou.'),
+      formError(),
+      h(
+        'form',
+        { class: 'modal-form', onSubmit: (e: Event) => { e.preventDefault(); if (!f.joinPass) { f.error = 'Digite a senha da mesa.'; render(); return; } void joinHall(m.code, f.joinPass); } },
+        ...textField('jpass', 'Senha', f.joinPass, (v) => { f.joinPass = v; }, { type: 'password', max: TABLE_PASSWORD_MAX * 2 }),
+        h('div', { class: 'modal-actions' }, cancel, h('button', { type: 'submit', class: 'primary', disabled: state.busy }, 'Entrar')),
+      ),
+    );
+  }
+
+  if (m.kind === 'ownerkey') {
+    return modalShell(
+      'Mesa reservada',
+      h('h3', {}, '✅ Mesa reservada!'),
+      h('p', {}, h('strong', {}, m.name), ' · código ', h('strong', {}, m.code)),
+      h('p', { class: 'muted small' }, 'Compartilhe o link ou o código com os amigos. Para entrar numa mesa com senha, eles também precisam da senha.'),
+      h('p', { class: 'muted small' }, 'Sua chave de dono (para mudar o nome/senha ou cancelar a mesa em outro aparelho). Guarde num lugar seguro: ela não aparece de novo.'),
+      h('code', { class: 'owner-key', id: 'ownerkey' }, m.key),
+      h(
+        'div',
+        { class: 'modal-actions wrap' },
+        h('button', { type: 'button', class: 'secondary', onClick: () => void copyText(inviteLink(m.code), 'Copie o link da mesa:') }, 'Copiar link'),
+        h('button', { type: 'button', class: 'secondary', onClick: () => void copyText(m.key, 'Copie a chave de dono:') }, 'Copiar chave'),
+        h('button', { type: 'button', class: 'primary', onClick: closeReservedModal }, 'Entendi'),
+      ),
+    );
+  }
+
+  if (m.kind === 'claim') {
+    return modalShell(
+      'Sou o dono',
+      h('h3', {}, '🔑 Sou o dono desta mesa'),
+      h('p', { class: 'muted small' }, 'Cole a chave de dono que apareceu quando a mesa foi reservada.'),
+      formError(),
+      h(
+        'form',
+        { class: 'modal-form', onSubmit: (e: Event) => { e.preventDefault(); claimOwner(); } },
+        ...textField('claimkey', 'Chave de dono', f.claim, (v) => { f.claim = v; }, { max: 200 }),
+        h('div', { class: 'modal-actions' }, cancel, h('button', { type: 'submit', class: 'primary' }, 'Confirmar')),
+      ),
+    );
+  }
+
+  // gerenciar
+  const hall = state.hall;
+  const info = hall?.reserved;
+  if (!hall || !info) return null;
+  return modalShell(
+    'Gerenciar mesa',
+    h('h3', {}, '⚙️ Gerenciar a mesa'),
+    h('p', {}, h('strong', {}, info.name), info.locked ? ' · 🔒 com senha' : ' · pública', ' · código ', h('strong', {}, hall.code)),
+    formError(),
+    h(
+      'form',
+      { class: 'modal-form', onSubmit: (e: Event) => { e.preventDefault(); void manageSave(); } },
+      ...textField('newname', 'Novo nome (vazio = manter)', f.newName, (v) => { f.newName = v; }, { max: TABLE_NAME_MAX * 2 }),
+      ...textField('newpass', 'Nova senha (vazio = manter)', f.newPass, (v) => { f.newPass = v; }, { type: 'password', max: TABLE_PASSWORD_MAX * 2 }),
+      h('div', { class: 'modal-actions wrap' }, h('button', { type: 'button', class: 'secondary', onClick: closeReservedModal }, 'Fechar'), h('button', { type: 'submit', class: 'primary', disabled: state.busy }, 'Salvar')),
+    ),
+    info.locked && h('button', { type: 'button', class: 'secondary wide', disabled: state.busy, onClick: () => void manageMakePublic() }, '🔓 Tornar pública (tirar a senha)'),
+    h(
+      'button',
+      { type: 'button', class: `wide ${f.delAsk ? 'danger' : 'secondary'}`, disabled: state.busy, onClick: () => void manageDelete() },
+      f.delAsk ? 'Confirmar: cancelar a reserva desta mesa' : '🗑️ Cancelar a reserva (apagar a mesa)',
     ),
   );
 }
@@ -1839,8 +2226,14 @@ socket.on('connect', () => {
     if (state.hallSession || !state.ready) await tryResume();
     state.ready = true;
     render();
+    if (!state.hall) void loadReserved();
   })();
 });
+
+// Lista de Mesas Reservadas: atualiza sozinha enquanto a entrada está aberta.
+setInterval(() => {
+  if (state.ready && state.connected && !state.hall && !document.hidden && !state.rModal && !state.reserved.loading) void loadReserved();
+}, 10_000);
 
 socket.on('disconnect', (reason) => {
   state.connected = false;

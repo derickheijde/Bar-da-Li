@@ -75,6 +75,12 @@ export type ErrorCode =
   | 'INVALID_EMOTE'
   | 'INVALID_LINK'
   | 'QUEUE_FULL'
+  | 'PASSWORD_REQUIRED'
+  | 'WRONG_PASSWORD'
+  | 'INVALID_TABLE_NAME'
+  | 'INVALID_PASSWORD'
+  | 'TABLE_NAME_TAKEN'
+  | 'NOT_OWNER'
   | 'HALL_NOT_FOUND'
   | 'HALL_FULL'
   | 'NOT_IN_HALL'
@@ -137,6 +143,7 @@ export type ChessActionPayload = ChessAction;
 import type { Appearance, EmotePayload } from './character.ts';
 import type { MediaState } from './media.ts';
 import type { HallJoinedPayload, HallPos, HallView } from './hall.ts';
+import type { ReservedList } from './reserved.ts';
 import type { VoiceIceServer, VoiceSignal } from './voice.ts';
 
 export interface ClientToServerEvents {
@@ -159,7 +166,15 @@ export interface ClientToServerEvents {
   /** Salão: cria um salão novo (você é o primeiro a entrar). */
   'hall:create': (payload: { nickname: string; look?: Appearance }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
   /** Salão: entra pelo código do link. */
-  'hall:join': (payload: { code: string; nickname: string; look?: Appearance }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
+  'hall:join': (payload: { code: string; nickname: string; look?: Appearance; password?: string }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
+  /** Mesas Reservadas: lista as mesas fixas (nome, cadeado, quantos estão dentro). */
+  'reserved:list': (ack: (res: Ack<ReservedList>) => void) => void;
+  /** Mesas Reservadas: reserva uma mesa (salão fixo) e já entra nela. A chave de dono vem uma única vez. */
+  'reserved:create': (payload: { name: string; password?: string; nickname: string; look?: Appearance }, ack: (res: Ack<HallJoinedPayload & { ownerKey: string }>) => void) => void;
+  /** Mesas Reservadas: o dono muda o nome e/ou a senha (`password: null` deixa pública). */
+  'reserved:update': (payload: { code: string; ownerKey: string; name?: string; password?: string | null }, ack: (res: Ack) => void) => void;
+  /** Mesas Reservadas: o dono apaga a mesa para sempre. */
+  'reserved:delete': (payload: { code: string; ownerKey: string }, ack: (res: Ack) => void) => void;
   /** Salão: retoma a sessão depois de recarregar a página ou perder a conexão. */
   'hall:resume': (payload: { token: string }, ack: (res: Ack<HallJoinedPayload>) => void) => void;
   /** Salão: sai do salão (e levanta da mesa, se estiver sentado). */

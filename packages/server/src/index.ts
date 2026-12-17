@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Server } from 'socket.io';
-import { HARDCORE_OFFER_MS, UNO_WINDOW_MS, isGameId, parseVoiceSignal } from '@boteco/shared';
+import { HALL_MAX_MEMBERS, HARDCORE_OFFER_MS, UNO_WINDOW_MS, isGameId, normalizeRoomCode, parseVoiceSignal, validateNickname } from '@boteco/shared';
 import type { Socket } from 'socket.io';
 import type {
   Ack,
@@ -42,6 +42,7 @@ import {
 } from '@boteco/engine';
 import type { ChessState, GameState, PresState } from '@boteco/engine';
 import { HallManager } from './hall.ts';
+import { ReservedManager, createStoreFromEnv } from './reserved.ts';
 import type { HallRecord } from './hall.ts';
 import { RoomManager } from './rooms.ts';
 import type { PlayerRecord, Result, RoomRecord } from './rooms.ts';
@@ -59,6 +60,12 @@ const rooms = new RoomManager({
 });
 /** Salões: cada um tem várias mesas; cada mesa com jogo é uma sala acima. */
 const halls = new HallManager(rooms);
+/** Mesas Reservadas (salões fixos): guardadas no Upstash (UPSTASH_REDIS_REST_URL/TOKEN), em disco (DATA_DIR) ou em arquivo local. */
+const reserved = new ReservedManager(createStoreFromEnv(process.env));
+halls.isReservedCode = (code) => reserved.has(code);
+void reserved.load().then((ok) => {
+  if (ok) console.log(`Mesas reservadas carregadas: ${reserved.size} (${reserved.persistent ? 'armazenamento permanente' : 'armazenamento temporário: somem ao reiniciar'})`);
+});
 /** Uma partida (estado autoritativo) por sala em andamento. Só existe no servidor. */
 const games = new Map<string, GameState>();
 /** Partidas do Presidente (uma por sala cujo jogo é o Presidente). */
@@ -380,6 +387,13 @@ function makeLimiter(max = Number(process.env.RATE_LIMIT_MAX) || 30, windowMs = 
   };
 }
 
+/** De onde vem a conexão (por trás do proxy do Render vale o primeiro IP do x-forwarded-for). */
+function originOf(socket: GameSocket): string {
+  const fwd = socket.handshake.headers['x-forwarded-for'];
+  const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
+  return first || socket.handshake.address || 'desconhecido';
+}
+
 function tokenOf(socket: GameSocket): string | null {
   const t = socket.data.token as unknown;
   return typeof t === 'string' ? t : null;
@@ -540,9 +554,88 @@ io.on('connection', (socket: GameSocket) => {
 
   socket.on(
     'hall:join',
-    guard((payload: { code: string; nickname: string; look?: unknown }, ack: unknown) => {
+    guard((payload: { code: string; nickname: string; look?: unknown; password?: unknown }, ack: unknown) => {
       if (hallTokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em um salão.'));
+      const code = normalizeRoomCode(payload?.code);
+      // Mesa reservada: confere a senha e (re)abre o salão se estiver fechado.
+      if (code && reserved.has(code)) {
+        const access = reserved.checkAccess(code, payload?.password);
+        if (!access.ok) return reply(ack, failure(access.code, access.message));
+        const info = reserved.info(code)!;
+        if (!halls.ensureFixed(code, info)) return reply(ack, failure('SERVER_BUSY', 'O servidor está cheio no momento. Tente novamente em instantes.'));
+        const res = halls.join(code, payload?.nickname, socket.id, payload?.look);
+        if (res.ok) reserved.touch(code);
+        return respondHall(ack, res);
+      }
       respondHall(ack, halls.join(payload?.code, payload?.nickname, socket.id, payload?.look));
+    }),
+  );
+
+  socket.on(
+    'reserved:list',
+    guard((ack: unknown) => {
+      const tables = reserved.list((c) => halls.occupancy(c), HALL_MAX_MEMBERS);
+      reply(ack, { ok: true, tables, persistent: reserved.persistent });
+    }),
+  );
+
+  socket.on(
+    'reserved:create',
+    guard((payload: { name: string; password?: unknown; nickname: string; look?: unknown }, ack: unknown) => {
+      void (async () => {
+        if (hallTokenOf(socket)) return reply(ack, failure('ALREADY_IN_ROOM', 'Você já está em um salão.'));
+        // Confere o apelido antes de gastar uma reserva.
+        const nick = validateNickname(payload?.nickname);
+        if (!nick.ok) return reply(ack, failure('INVALID_NICKNAME', nick.message));
+        const origin = originOf(socket);
+        const made = await reserved.create(payload?.name, payload?.password, origin, (c) => halls.get(c) !== undefined);
+        if (!made.ok) return reply(ack, failure(made.code, made.message));
+        const { record, ownerKey } = made.value;
+        const res = halls.create(nick.value, socket.id, payload?.look, { code: record.code, info: { name: record.name, locked: record.passHash !== null } });
+        if (!res.ok) {
+          await reserved.remove(record.code, ownerKey);
+          return reply(ack, failure(res.code, res.message));
+        }
+        const { hall, member } = res.value;
+        reply(ack, { ok: true, ...bindHall(socket, hall, member.token, member.id, null), ownerKey });
+        broadcastHall(hall);
+      })();
+    }),
+  );
+
+  socket.on(
+    'reserved:update',
+    guard((payload: { code: string; ownerKey: string; name?: unknown; password?: unknown }, ack: unknown) => {
+      void (async () => {
+        const code = normalizeRoomCode(payload?.code);
+        if (!code) return reply(ack, failure('HALL_NOT_FOUND', 'Mesa não encontrada.'));
+        const res = await reserved.update(code, payload?.ownerKey, { name: payload?.name, password: payload?.password });
+        if (!res.ok) return reply(ack, failure(res.code, res.message));
+        const hall = halls.get(code);
+        if (hall) {
+          hall.reserved = reserved.info(code)!;
+          broadcastHall(hall);
+        }
+        reply(ack, { ok: true });
+      })();
+    }),
+  );
+
+  socket.on(
+    'reserved:delete',
+    guard((payload: { code: string; ownerKey: string }, ack: unknown) => {
+      void (async () => {
+        const code = normalizeRoomCode(payload?.code);
+        if (!code) return reply(ack, failure('HALL_NOT_FOUND', 'Mesa não encontrada.'));
+        const res = await reserved.remove(code, payload?.ownerKey);
+        if (!res.ok) return reply(ack, failure(res.code, res.message));
+        const hall = halls.get(code);
+        if (hall) {
+          delete hall.reserved; // quem está dentro continua até sair; depois a mesa não volta mais
+          broadcastHall(hall);
+        }
+        reply(ack, { ok: true });
+      })();
     }),
   );
 
@@ -1103,6 +1196,8 @@ const sweeper = setInterval(() => {
   // Quem ficou muito tempo desconectado sai do salão (e da mesa); salões vazios somem com a fila.
   const sw = halls.sweep();
   for (const m of sw.expired) if (m.roomToken) leaveSeat(m.roomToken);
+  void reserved.sweep();
+  if (!reserved.isReady) void reserved.load();
   for (const code of sw.removed) {
     media.clear(code);
     hallSigs.delete(code);

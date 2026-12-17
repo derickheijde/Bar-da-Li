@@ -17,7 +17,7 @@ import {
   randomAppearance,
   validateNickname,
 } from '@boteco/shared';
-import type { Appearance, EmotePayload, ErrorCode, HallMember, HallPos, HallTable, HallView } from '@boteco/shared';
+import type { Appearance, EmotePayload, ErrorCode, HallMember, HallPos, HallTable, HallView, ReservedInfo } from '@boteco/shared';
 import type { PlayerRecord, Result, RoomManager, RoomRecord } from './rooms.ts';
 
 /**
@@ -63,6 +63,8 @@ export interface HallRecord {
   lastActivity: number;
   /** Contador das provocações do salão. */
   emoteSeq: number;
+  /** Só nas Mesas Reservadas: nome e cadeado. O código é fixo e a reserva vive em reserved.ts. */
+  reserved?: ReservedInfo;
 }
 
 export interface HallManagerOptions {
@@ -86,6 +88,8 @@ export class HallManager {
   private readonly maxHalls: number;
 
   private readonly rooms: RoomManager;
+  /** Códigos de Mesas Reservadas (não podem ser sorteados para salões comuns). */
+  isReservedCode: (code: string) => boolean = () => false;
 
   constructor(rooms: RoomManager, opts: HallManagerOptions = {}) {
     this.rooms = rooms;
@@ -119,19 +123,21 @@ export class HallManager {
 
   // ---------------------------------------------------------------- entrada
 
-  create(nicknameRaw: unknown, socketId: string, look?: unknown): Result<{ hall: HallRecord; member: MemberRecord }> {
+  create(nicknameRaw: unknown, socketId: string, look?: unknown, fixed?: { code: string; info: ReservedInfo }): Result<{ hall: HallRecord; member: MemberRecord }> {
     const nick = validateNickname(nicknameRaw);
     if (!nick.ok) return fail('INVALID_NICKNAME', nick.message);
     if (this.halls.size >= this.maxHalls) return fail('SERVER_BUSY', 'O servidor está cheio no momento. Tente novamente em instantes.');
     const t = this.now();
+    if (fixed && this.halls.has(fixed.code)) return fail('INVALID_INPUT', 'Esta mesa já está aberta.');
     const hall: HallRecord = {
-      code: this.generateCode(),
+      code: fixed?.code ?? this.generateCode(),
       hostId: '',
       members: [],
       tables: Array.from({ length: HALL_TABLE_COUNT }, () => null),
       createdAt: t,
       lastActivity: t,
       emoteSeq: 0,
+      ...(fixed ? { reserved: fixed.info } : {}),
     };
     this.halls.set(hall.code, hall);
     const member = this.addMember(hall, nick.value, socketId, look);
@@ -153,7 +159,27 @@ export class HallManager {
     if (hall.members.some((m) => m.nickname.toLocaleLowerCase('pt-BR') === lowered)) {
       return fail('NICKNAME_TAKEN', 'Já existe alguém com esse apelido no salão.');
     }
-    return { ok: true, value: { hall, member: this.addMember(hall, nick.value, socketId, look) } };
+    const member = this.addMember(hall, nick.value, socketId, look);
+    // Mesa reservada reaberta: quem chega primeiro vira o anfitrião.
+    if (!hall.members.some((m) => m.id === hall.hostId)) hall.hostId = member.id;
+    return { ok: true, value: { hall, member } };
+  }
+
+  /** Mesa reservada: garante que o salão vivo existe (vazio, se ninguém abriu ainda) e atualiza nome/cadeado. */
+  ensureFixed(code: string, info: ReservedInfo): HallRecord | null {
+    let hall = this.halls.get(code);
+    if (!hall) {
+      if (this.halls.size >= this.maxHalls) return null;
+      const t = this.now();
+      hall = { code, hostId: '', members: [], tables: Array.from({ length: HALL_TABLE_COUNT }, () => null), createdAt: t, lastActivity: t, emoteSeq: 0, reserved: info };
+      this.halls.set(code, hall);
+    } else hall.reserved = info;
+    return hall;
+  }
+
+  /** Pessoas dentro do salão vivo desse código (0 se não está aberto). */
+  occupancy(code: string): number {
+    return this.halls.get(code)?.members.length ?? 0;
   }
 
   /** Retoma a vaga pelo token (recarregar a página, queda de rede). */
@@ -440,7 +466,7 @@ export class HallManager {
         maxPlayers: GAME_LIMITS[room.gameId].max,
       };
     });
-    return { code: hall.code, maxMembers: HALL_MAX_MEMBERS, members, tables };
+    return { code: hall.code, maxMembers: HALL_MAX_MEMBERS, members, tables, ...(hall.reserved ? { reserved: hall.reserved } : {}) };
   }
 
   // ---------------------------------------------------------------- internos
@@ -492,7 +518,7 @@ export class HallManager {
     for (;;) {
       let code = '';
       for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
-      if (!this.halls.has(code)) return code;
+      if (!this.halls.has(code) && !this.isReservedCode(code)) return code;
     }
   }
 }

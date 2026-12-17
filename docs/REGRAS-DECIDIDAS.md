@@ -295,3 +295,11 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - Mesa de jogo, cartas (UNO e baralho), verso das cartas do personagem, tabuleiro de xadrez (champanhe e vinho; peças marfim e quase pretas com friso dourado), livro de regras e janelas seguem a mesma paleta.
 - Só aparência: mesmas posições, colisões e regras dos outros visuais. O mapa de colisão (shared/hallmap.ts) não mudou.
 - Correção junto: na fase do Jo-Ken-Po do xadrez, o painel lateral não mostra mais "Jogar novamente"/"Voltar ao salão" (só no fim da partida); o botão agora diz só "Jogar novamente", já que os lados não trocam mais.
+
+## Mesas Reservadas (v22)
+- Salão fixo com nome (3–30 letras, único) e senha opcional (4–32; vazio = pública). Cabem 6 por vez; continua existindo depois que todos saem. Quem entrar primeiro num salão reaberto vira anfitrião.
+- Guardada no servidor (não no PC do jogador): Upstash Redis (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) ou disco (`DATA_DIR`). Sem nenhum dos dois, some quando o servidor reinicia (a tela avisa).
+- Dono = quem tem a chave de dono (mostrada uma vez ao reservar, guardada no navegador; só o hash fica no servidor). Dono renomeia, troca/tira a senha e cancela a reserva.
+- Limites: 300 mesas, 15 s entre reservas por origem, 6 senhas erradas/min por mesa, mesa sem uso por 120 dias expira.
+- Link/código funcionam como no salão normal; a senha não vai no link.
+- Tela de entrada em 3 setores: Você · Salão rápido · Mesas Reservadas (lado a lado em tela larga).

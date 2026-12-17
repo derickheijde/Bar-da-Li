@@ -2,6 +2,9 @@
 // Apelido, personagem, visual (tema), som e último salão. Nada disso vai para o servidor além do que
 // o jogador já envia ao entrar. "Esquecer meus dados" apaga tudo (útil em computador compartilhado).
 
+/** Chave de dono de cada mesa reservada criada neste navegador (`boteco:owner:CODIGO`). */
+export const OWNER_PREFIX = 'boteco:owner:';
+
 export const PROFILE_KEYS = {
   nickname: 'boteco:nickname',
   look: 'boteco:look',
@@ -9,7 +12,7 @@ export const PROFILE_KEYS = {
 } as const;
 
 /** Chaves extras (visual, mudo, voz...) apagadas junto em "Esquecer meus dados". */
-const EXTRA_PREFIXES = ['boteco:theme', 'boteco:mute', 'boteco:voice', 'boteco:pos'];
+const EXTRA_PREFIXES = ['boteco:theme', 'boteco:mute', 'boteco:voice', 'boteco:pos', OWNER_PREFIX];
 
 export function loadLastCode(): string {
   try {
@@ -47,6 +50,23 @@ export function forgetProfile(): void {
       if (k && EXTRA_PREFIXES.some((p) => k.startsWith(p))) drop.push(k);
     }
     for (const k of drop) localStorage.removeItem(k);
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+export function loadOwnerKey(code: string): string {
+  try {
+    return localStorage.getItem(OWNER_PREFIX + code) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveOwnerKey(code: string, key: string): void {
+  try {
+    if (key) localStorage.setItem(OWNER_PREFIX + code, key);
+    else localStorage.removeItem(OWNER_PREFIX + code);
   } catch {
     /* sem armazenamento */
   }

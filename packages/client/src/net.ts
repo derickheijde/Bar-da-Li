@@ -13,6 +13,7 @@ import type {
   HallJoinedPayload,
   HallSession,
   JoinedPayload,
+  ReservedList,
   ServerToClientEvents,
   VoiceIceServer,
   VoiceSignal,
@@ -88,8 +89,14 @@ export const api = {
   },
   hallCreate: (nickname: string, look?: Appearance) =>
     request<HallJoinedPayload>(() => t().emitWithAck('hall:create', { nickname, look })),
-  hallJoin: (code: string, nickname: string, look?: Appearance) =>
-    request<HallJoinedPayload>(() => t().emitWithAck('hall:join', { code, nickname, look })),
+  hallJoin: (code: string, nickname: string, look?: Appearance, password?: string) =>
+    request<HallJoinedPayload>(() => t().emitWithAck('hall:join', { code, nickname, look, ...(password ? { password } : {}) })),
+  reservedList: () => request<ReservedList>(() => t().emitWithAck('reserved:list')),
+  reservedCreate: (name: string, password: string, nickname: string, look?: Appearance) =>
+    request<HallJoinedPayload & { ownerKey: string }>(() => t().emitWithAck('reserved:create', { name, ...(password ? { password } : {}), nickname, look })),
+  reservedUpdate: (code: string, ownerKey: string, patch: { name?: string; password?: string | null }) =>
+    request(() => t().emitWithAck('reserved:update', { code, ownerKey, ...patch })),
+  reservedDelete: (code: string, ownerKey: string) => request(() => t().emitWithAck('reserved:delete', { code, ownerKey })),
   hallResume: (token: string) => request<HallJoinedPayload>(() => t().emitWithAck('hall:resume', { token })),
   hallLeave: () => request(() => t().emitWithAck('hall:leave')),
   hallSit: (table: number, gameId?: GameId) =>

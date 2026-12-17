@@ -1,5 +1,6 @@
 import type { Appearance } from './character.ts';
 import type { GameId, JoinedPayload, RoomStatus } from './types.ts';
+import type { ReservedInfo } from './reserved.ts';
 
 /** Quantas pessoas cabem no salão ao mesmo tempo. */
 export const HALL_MAX_MEMBERS = 6;
@@ -46,6 +47,8 @@ export interface HallView {
   maxMembers: number;
   members: HallMember[];
   tables: HallTable[];
+  /** Só nas Mesas Reservadas (salão fixo): nome e se tem senha. */
+  reserved?: ReservedInfo;
 }
 
 /** Identidade de quem está no salão. O token é secreto e fica só no navegador. */

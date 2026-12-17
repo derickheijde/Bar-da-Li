@@ -1128,6 +1128,50 @@ html[data-theme='neon'] .chess-rps, html[data-theme='neon'] .chess-color { backg
 .forget .link-btn { font-size: 13px; opacity: .75; margin-top: 4px; padding: 4px; }
 .forget .link-btn.danger { color: #b3261e; font-weight: 700; opacity: 1; }
 html[data-theme='neon'] .forget .link-btn.danger { color: #ff6b8b; }
+/* ---- Tela de entrada em setores + Mesas Reservadas (v22) ---- */
+.screen.entry-screen { max-width: 520px; }
+.entry-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.sector h2 { margin: 0; font-size: 20px; }
+.sector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sector-head .link-btn { width: auto; margin-top: 0; font-size: 13px; padding: 4px 6px; }
+.sector .muted.small { margin: 0; }
+.char-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.char-tab { min-height: 0; padding: 6px 1px; font-size: 11.5px; letter-spacing: -.2px; white-space: nowrap; border-radius: 10px; background: #f3e6c8; color: #5a2d0c; border: 2px solid #e6d5b4; box-shadow: none; cursor: pointer; font-weight: 700; }
+.char-tab.on { background: #6e3b17; color: #fff6e0; border-color: #5a2d0c; }
+.char-side { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.rtable-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
+.rtable { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #fff; border: 2px solid #e6d5b4; }
+.rtable.full { opacity: .65; }
+.rtable-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rtable-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtable-go { flex: none; min-height: 0; padding: 8px 14px; }
+.rtable-empty { padding: 8px 0; }
+.rsearch { width: 100%; }
+.reserve-btn { margin-top: 2px; }
+.modal-form { display: grid; gap: 8px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.modal-actions.wrap { flex-wrap: wrap; }
+.modal-actions > button { flex: 1 1 auto; }
+.modal .wide { width: 100%; margin-top: 8px; }
+.owner-key { display: block; padding: 10px; border-radius: 10px; background: #fff; border: 2px dashed #b07a45; word-break: break-all; font-size: 14px; user-select: all; margin: 8px 0; }
+button.danger { background: #b3261e; color: #fff; }
+.hall-code.reserved-name { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 860px) {
+  .screen.entry-screen { max-width: 980px; }
+  .entry-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .sector-you { grid-row: span 2; }
+  .sector-you .char-editor { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+}
+@media (min-width: 1180px) {
+  .screen.entry-screen { max-width: 1320px; }
+  .entry-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1fr); }
+  .sector-you { grid-row: auto; }
+  .rtable-list { max-height: 460px; }
+}
+html[data-theme='neon'] .char-tab { background: #0e1334; border-color: #3b3a8f; color: var(--ink); }
+html[data-theme='neon'] .char-tab.on { background: #6d28d9; border-color: #a78bfa; color: #fff; }
+html[data-theme='neon'] .rtable { background: #0e1334; border-color: #3b3a8f; }
+html[data-theme='neon'] .owner-key { background: #0e1334; border-color: #a78bfa; }
 /* ===== Visual Cabaré: gerado a partir das regras do Neon (paleta vinho e dourado) e depois ajustado à mão ===== */
 html[data-theme='cabare'] {
   --wall: #1b080b;
@@ -1324,3 +1368,9 @@ html[data-theme='cabare'] .pc svg path, html[data-theme='cabare'] .pc svg rect, 
 html[data-theme='cabare'] .chess-board { border-radius: 6px; box-shadow: 0 0 0 2px #3a0a18, 0 0 22px rgba(226, 181, 80, 0.4); }
 html[data-theme='cabare'] .chess-clock.run { background: rgba(226,181,80,.2); color: #f8e19a; box-shadow: 0 0 8px rgba(226,181,80,.5); }
 html[data-theme='cabare'] .chess-rps, html[data-theme='cabare'] .chess-color { background: #3a0f1e; color: #fbe8b0; border-color: #e2b550; box-shadow: 0 0 10px rgba(226,181,80,.4); }
+
+/* ---- Cabaré: Mesas Reservadas e abas do personagem ---- */
+html[data-theme='cabare'] .char-tab { background: #321016; border-color: #8a3f4c; color: var(--ink); }
+html[data-theme='cabare'] .char-tab.on { background: #ce3354; border-color: #e4a1b2; color: #fff; }
+html[data-theme='cabare'] .rtable { background: #321016; border-color: #8a3f4c; }
+html[data-theme='cabare'] .owner-key { background: #321016; border-color: #d9b45a; }

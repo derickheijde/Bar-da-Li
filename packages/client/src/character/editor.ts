@@ -94,9 +94,70 @@ function choices(label: string, names: readonly string[], current: number, onPic
   );
 }
 
-/** Editor do personagem: molde, pele, cabelo (estilo e cor) e roupa (estilo e cor). */
+type EditorTab = 'corpo' | 'cabelo' | 'roupa' | 'extras';
+const EDITOR_TABS: Array<[EditorTab, string]> = [
+  ['corpo', '🧍 Corpo'],
+  ['cabelo', '💇 Cabelo'],
+  ['roupa', '👕 Roupa'],
+  ['extras', '🎩 Extras'],
+];
+/** Aba aberta: lembrada entre aberturas do editor (a tela é refeita a cada mudança). */
+let editorTab: EditorTab = 'corpo';
+
+/** Editor do personagem em abas (corpo, cabelo, roupa e extras), para caber sem rolar a tela. */
 export function characterEditor(look: Appearance, onChange: (next: Appearance) => void): HTMLElement {
   const set = (patch: Partial<Appearance>) => onChange({ ...look, ...patch });
+  const panel = (tab: EditorTab): Array<HTMLElement | false> => {
+    switch (tab) {
+      case 'corpo':
+        return [
+          choices('Molde', ['Feminino', 'Masculino'], BODIES.indexOf(look.body), (i) => set({ body: BODIES[i]! })),
+          swatches('Pele', SKIN_COLORS.slice(0, LOOK_COUNTS.skin), SKIN_NAMES, look.skin, (i) => set({ skin: i })),
+        ];
+      case 'cabelo':
+        return [
+          choices('Cabelo', HAIR_STYLE_NAMES, look.hairStyle, (i) => set({ hairStyle: i })),
+          swatches('Cor do cabelo', HAIR_COLORS, HAIR_COLOR_NAMES, look.hairColor, (i) => set({ hairColor: i })),
+        ];
+      case 'roupa':
+        return [
+          choices('Roupa', OUTFIT_STYLE_NAMES, look.outfitStyle, (i) => set({ outfitStyle: i })),
+          swatches('Cor da roupa', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.outfitColor, (i) => set({ outfitColor: i })),
+        ];
+      default:
+        return [
+          choices('Chapéu', HAT_NAMES, look.hat, (i) => set({ hat: i })),
+          look.hat > 0 && look.hat !== 6 && swatches('Cor do chapéu', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.hatColor, (i) => set({ hatColor: i })),
+          choices('Copo', DRINK_NAMES, look.drink, (i) => set({ drink: i })),
+          choices('Petisco', SNACK_NAMES, look.snack, (i) => set({ snack: i })),
+        ];
+    }
+  };
+  const options = h('div', { class: 'char-options' }, ...panel(editorTab));
+  const tabs = h(
+    'div',
+    { class: 'char-tabs', role: 'tablist', 'aria-label': 'Partes do personagem' },
+    ...EDITOR_TABS.map(([id, label]) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: `char-tab${id === editorTab ? ' on' : ''}`,
+          role: 'tab',
+          'aria-selected': String(id === editorTab),
+          onClick: (e: Event) => {
+            editorTab = id;
+            for (const b of tabs.querySelectorAll('.char-tab')) {
+              b.classList.toggle('on', b === e.currentTarget);
+              b.setAttribute('aria-selected', String(b === e.currentTarget));
+            }
+            options.replaceChildren(...panel(id).filter((n): n is HTMLElement => n !== false));
+          },
+        },
+        label,
+      ),
+    ),
+  );
   return h(
     'div',
     { class: 'char-editor' },
@@ -110,19 +171,6 @@ export function characterEditor(look: Appearance, onChange: (next: Appearance) =
         '🎲 Sortear',
       ),
     ),
-    h(
-      'div',
-      { class: 'char-options' },
-      choices('Molde', ['Feminino', 'Masculino'], BODIES.indexOf(look.body), (i) => set({ body: BODIES[i]! })),
-      swatches('Pele', SKIN_COLORS.slice(0, LOOK_COUNTS.skin), SKIN_NAMES, look.skin, (i) => set({ skin: i })),
-      choices('Cabelo', HAIR_STYLE_NAMES, look.hairStyle, (i) => set({ hairStyle: i })),
-      swatches('Cor do cabelo', HAIR_COLORS, HAIR_COLOR_NAMES, look.hairColor, (i) => set({ hairColor: i })),
-      choices('Roupa', OUTFIT_STYLE_NAMES, look.outfitStyle, (i) => set({ outfitStyle: i })),
-      swatches('Cor da roupa', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.outfitColor, (i) => set({ outfitColor: i })),
-      choices('Chapéu', HAT_NAMES, look.hat, (i) => set({ hat: i })),
-      look.hat > 0 && look.hat !== 6 && swatches('Cor do chapéu', OUTFIT_COLORS, OUTFIT_COLOR_NAMES, look.hatColor, (i) => set({ hatColor: i })),
-      choices('Copo', DRINK_NAMES, look.drink, (i) => set({ drink: i })),
-      choices('Petisco', SNACK_NAMES, look.snack, (i) => set({ snack: i })),
-    ),
+    h('div', { class: 'char-side' }, tabs, options),
   );
 }

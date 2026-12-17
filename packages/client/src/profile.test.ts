@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
-import { forgetProfile, hasSavedProfile, loadLastCode, PROFILE_KEYS, saveLastCode } from './profile.ts';
+import { forgetProfile, hasSavedProfile, loadLastCode, loadOwnerKey, PROFILE_KEYS, saveLastCode, saveOwnerKey } from './profile.ts';
 
 class FakeStorage {
   private m = new Map<string, string>();
@@ -43,6 +43,17 @@ describe('lembrar o jogador', () => {
     assert.equal(localStorage.getItem('boteco:theme'), null);
     assert.equal(localStorage.getItem('boteco:muted'), null);
     assert.equal(localStorage.getItem('boteco:hall'), '{"token":"t"}');
+  });
+
+  it('guarda a chave de dono por mesa e "esquecer" também apaga', () => {
+    saveOwnerKey('ABCDE', 'segredo');
+    saveOwnerKey('FGHJK', 'outro');
+    assert.equal(loadOwnerKey('ABCDE'), 'segredo');
+    assert.equal(loadOwnerKey('ZZZZZ'), '');
+    saveOwnerKey('FGHJK', '');
+    assert.equal(loadOwnerKey('FGHJK'), '');
+    forgetProfile();
+    assert.equal(loadOwnerKey('ABCDE'), '');
   });
 
   it('não quebra sem armazenamento', () => {
