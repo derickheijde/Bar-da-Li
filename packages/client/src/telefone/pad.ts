@@ -1,4 +1,4 @@
-import { TEL_CANVAS_H, TEL_CANVAS_W, TEL_MAX_POINTS, TEL_MAX_POINTS_PER_STROKE, TEL_MAX_STROKES } from '@boteco/shared';
+import { TEL_CANVAS_H, TEL_CANVAS_W, TEL_MAX_FILLS, TEL_MAX_POINTS, TEL_MAX_POINTS_PER_STROKE, TEL_MAX_STROKES } from '@boteco/shared';
 import type { TelStroke } from '@boteco/shared';
 import { h } from '../dom.ts';
 
@@ -15,6 +15,62 @@ export const TEL_COLOR_NAMES: readonly string[] = [
   'Roxo', 'Rosa', 'Marrom', 'Cor de pele', 'Verde escuro', 'Azul marinho', 'Cinza claro', 'Borracha (branco)',
 ];
 
+/** Tolerância da lata de tinta (diferença máxima por canal), para pegar as bordas suavizadas do traço. */
+const FILL_TOLERANCE = 48;
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** Lata de tinta, como no Paint: pinta a área contínua de cor parecida com a do ponto clicado. */
+export function floodFill(ctx: CanvasRenderingContext2D, sx: number, sy: number, color: string): void {
+  const W = TEL_CANVAS_W;
+  const H = TEL_CANVAS_H;
+  const x0 = Math.max(0, Math.min(W - 1, Math.round(sx)));
+  const y0 = Math.max(0, Math.min(H - 1, Math.round(sy)));
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const i0 = (y0 * W + x0) * 4;
+  const tr = d[i0]!;
+  const tg = d[i0 + 1]!;
+  const tb = d[i0 + 2]!;
+  const [fr, fg, fb] = hexToRgb(color);
+  const match = (i: number): boolean =>
+    Math.abs(d[i]! - tr) <= FILL_TOLERANCE && Math.abs(d[i + 1]! - tg) <= FILL_TOLERANCE && Math.abs(d[i + 2]! - tb) <= FILL_TOLERANCE;
+  const seen = new Uint8Array(W * H);
+  const stack: number[] = [x0, y0];
+  while (stack.length) {
+    const y = stack.pop()!;
+    let x = stack.pop()!;
+    // vai até a ponta esquerda da linha
+    while (x > 0 && !seen[y * W + x - 1] && match(((y * W + x - 1) << 2))) x--;
+    let up = false;
+    let down = false;
+    while (x < W && !seen[y * W + x] && match((y * W + x) << 2)) {
+      const idx = y * W + x;
+      seen[idx] = 1;
+      const i = idx << 2;
+      d[i] = fr;
+      d[i + 1] = fg;
+      d[i + 2] = fb;
+      d[i + 3] = 255;
+      if (y > 0) {
+        const ok = !seen[idx - W] && match((idx - W) << 2);
+        if (ok && !up) stack.push(x, y - 1);
+        up = ok;
+      }
+      if (y < H - 1) {
+        const ok = !seen[idx + W] && match((idx + W) << 2);
+        if (ok && !down) stack.push(x, y + 1);
+        down = ok;
+      }
+      x++;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 /** Pinta um desenho num contexto 2D (fundo branco). */
 export function paintStrokes(ctx: CanvasRenderingContext2D, strokes: readonly TelStroke[]): void {
   ctx.fillStyle = '#ffffff';
@@ -30,6 +86,10 @@ function paintStroke(ctx: CanvasRenderingContext2D, s: TelStroke): void {
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (s.k === 'b' && s.p.length === 2) {
+    floodFill(ctx, s.p[0]!, s.p[1]!, color);
+    return;
+  }
   if (s.k && s.p.length === 4) {
     const x = Math.min(s.p[0]!, s.p[2]!);
     const y = Math.min(s.p[1]!, s.p[3]!);
@@ -63,11 +123,11 @@ export function drawingCanvas(strokes: readonly TelStroke[], cls = 'tel-canvas')
 }
 
 /** Ferramentas: pincel e formas (retângulo, quadrado, elipse, círculo). */
-export type PadTool = 'brush' | 'rect' | 'square' | 'ellipse' | 'circle';
+export type PadTool = 'brush' | 'bucket' | 'rect' | 'square' | 'ellipse' | 'circle';
 export const SHAPE_TOOLS: readonly PadTool[] = ['rect', 'square', 'ellipse', 'circle'];
 
 interface Pending {
-  tool: Exclude<PadTool, 'brush'>;
+  tool: Exclude<PadTool, 'brush' | 'bucket'>;
   x0: number;
   y0: number;
   x1: number;
@@ -81,6 +141,8 @@ const pad = {
   stage: null as HTMLElement | null,
   canvas: null as HTMLCanvasElement | null,
   ring: null as HTMLElement | null,
+  /** Desenho já fixado (traços, formas e latas), guardado pronto para o quadro não refazer tudo a cada movimento. */
+  base: null as HTMLCanvasElement | null,
   strokes: [] as TelStroke[],
   current: null as TelStroke | null,
   pending: null as Pending | null,
@@ -122,14 +184,36 @@ export function padOnStrokeEnd(fn: () => void): void {
   pad.onEnd = fn;
 }
 
+function baseCtx(): CanvasRenderingContext2D | null {
+  if (!pad.base) {
+    pad.base = document.createElement('canvas');
+    pad.base.width = TEL_CANVAS_W;
+    pad.base.height = TEL_CANVAS_H;
+    rebuildBase();
+  }
+  return pad.base.getContext('2d');
+}
+
+/** Refaz o desenho fixado do zero (depois de desfazer ou limpar). */
+function rebuildBase(): void {
+  const b = pad.base?.getContext('2d');
+  if (b) paintStrokes(b, pad.strokes);
+}
+
+/** Acrescenta um traço recém-fixado ao desenho guardado. */
+function addToBase(s: TelStroke): void {
+  const b = baseCtx();
+  if (b) paintStroke(b, s);
+}
+
 function redraw(): void {
   const ctx = pad.canvas?.getContext('2d');
-  if (!ctx) return;
-  const all: TelStroke[] = [...pad.strokes];
-  if (pad.current) all.push(pad.current);
+  const base = baseCtx();
+  if (!ctx || !base) return;
+  ctx.drawImage(pad.base!, 0, 0);
+  if (pad.current) paintStroke(ctx, pad.current);
   const ps = pendingStroke();
-  if (ps) all.push(ps);
-  paintStrokes(ctx, all);
+  if (ps) paintStroke(ctx, ps);
   if (pad.pending) paintHandles(ctx, pad.pending);
 }
 
@@ -202,10 +286,13 @@ export function padCommit(): void {
     else {
       pad.strokes.push(ps);
       pad.totalPoints += 2;
+      addToBase(ps);
     }
   }
   redraw();
 }
+
+const fillCount = (): number => pad.strokes.filter((s) => s.k === 'b').length;
 
 export function padSetTool(t: PadTool): void {
   if (pad.pending) padCommit();
@@ -235,6 +322,7 @@ export function padReset(): void {
   pad.totalPoints = 0;
   pad.pointerId = null;
   pad.limitHit = false;
+  rebuildBase();
   redraw();
 }
 
@@ -246,6 +334,7 @@ export function padUndo(): void {
     if (s) pad.totalPoints -= s.p.length / 2;
   }
   pad.limitHit = false;
+  rebuildBase();
   redraw();
 }
 
@@ -273,6 +362,7 @@ function begin(x: number, y: number): boolean {
 function commit(): void {
   if (!pad.current) return;
   pad.strokes.push(pad.current);
+  addToBase(pad.current);
   pad.current = null;
   pad.pointerId = null;
   redraw();
@@ -295,7 +385,7 @@ function updateRing(pos?: { x: number; y: number } | null): void {
   if (ring.dataset['x'] === undefined) return;
   const r = c.getBoundingClientRect();
   const scale = r.width / TEL_CANVAS_W;
-  const dia = Math.max(8, (TEL_WIDTHS[pad.width] ?? 10) * scale);
+  const dia = pad.tool === 'bucket' ? 14 : Math.max(8, (TEL_WIDTHS[pad.width] ?? 10) * scale);
   ring.style.display = 'block';
   ring.style.width = ring.style.height = `${dia}px`;
   ring.style.left = `${Number(ring.dataset['x']) * scale}px`;
@@ -309,7 +399,7 @@ function updateRing(pos?: { x: number; y: number } | null): void {
 function setCursorFor(c: HTMLCanvasElement, x: number, y: number): boolean {
   // Devolve true se o cursor é de edição da forma (e o anel deve ficar escondido).
   const q = pad.pending;
-  if (pad.tool === 'brush' || !q) {
+  if (pad.tool === 'brush' || pad.tool === 'bucket' || !q) {
     c.style.cursor = 'none';
     return false;
   }
@@ -394,7 +484,7 @@ function shapeDown(c: HTMLCanvasElement, e: PointerEvent, x: number, y: number):
       pad.limitHit = true;
       return;
     }
-    pad.pending = { tool: pad.tool as Exclude<PadTool, 'brush'>, x0: x, y0: y, x1: x, y1: y };
+    pad.pending = { tool: pad.tool as Exclude<PadTool, 'brush' | 'bucket'>, x0: x, y0: y, x1: x, y1: y };
     pad.drag = { mode: 'create', sx: x, sy: y, orig: { ...pad.pending } };
   }
   pad.pointerId = e.pointerId;
@@ -431,6 +521,20 @@ export function padCanvas(): HTMLElement {
     if (pad.pointerId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     const [x, y] = point(e, c);
+    if (pad.tool === 'bucket') {
+      if (pad.pending) padCommit();
+      if (pad.strokes.length >= TEL_MAX_STROKES || fillCount() >= TEL_MAX_FILLS) {
+        pad.limitHit = true;
+      } else {
+        const st: TelStroke = { c: pad.color, w: 0, p: [x, y], k: 'b' };
+        pad.strokes.push(st);
+        pad.totalPoints++;
+        addToBase(st);
+      }
+      redraw();
+      pad.onEnd?.();
+      return;
+    }
     if (pad.tool !== 'brush') {
       shapeDown(c, e, x, y);
       updateRing({ x, y });
@@ -484,6 +588,7 @@ export function padCanvas(): HTMLElement {
       if (p.length / 2 >= TEL_MAX_POINTS_PER_STROKE) {
         // traço muito longo: fecha e continua num novo a partir do mesmo ponto
         pad.strokes.push(cur);
+        addToBase(cur);
         pad.current = null;
         if (pad.strokes.length >= TEL_MAX_STROKES || !begin(px, py)) {
           pad.limitHit = true;

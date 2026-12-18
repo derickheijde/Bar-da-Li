@@ -364,6 +364,7 @@ export const TELEFONE_ARTICLE: Article = {
         ul(
           'Use o dedo ou o mouse. Há 16 cores (a última é a borracha), 4 espessuras, desfazer e limpar. No computador, um anel segue o mouse e mostra onde e com que espessura você vai pintar.',
           'Formas: retângulo, quadrado, elipse e círculo, só contorno ou preenchidas. Arraste no quadro para criar; depois arraste os quadradinhos para mudar o tamanho e arraste por dentro para mover. Toque fora (ou em "Aplicar forma") para fixar.',
+          'Balde (lata de tinta), como no Paint: toque numa área e ela é pintada com a cor escolhida, até onde houver a mesma cor. Se a tinta vazar, feche as falhas do contorno. Máximo de 40 baldes por desenho.',
           'O quadro aceita até 300 traços; passou disso, use "Desfazer" para liberar espaço.',
         ),
       ],

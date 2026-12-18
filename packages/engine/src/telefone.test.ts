@@ -162,6 +162,21 @@ describe('Telefone Sem Fio: regras', () => {
     assert.equal(cleanStrokes([{ c: 2, w: 1, p: [1, 2, 3, 4], k: 'r', f: 2 }]), null);
   });
 
+  it('lata de tinta: um ponto, no máximo 40 por desenho', () => {
+    assert.deepEqual(cleanStrokes([{ c: 4, w: 0, p: [10.2, 900], k: 'b' }]), [{ c: 4, w: 0, p: [10, 750], k: 'b' }]);
+    assert.equal(cleanStrokes([{ c: 4, w: 0, p: [10, 20, 30, 40], k: 'b' }]), null);
+    assert.equal(cleanStrokes([{ c: 4, w: 0, p: [10, 20], k: 'b', f: 1 }]), null);
+    assert.ok(cleanStrokes(new Array(40).fill({ c: 4, w: 0, p: [1, 1], k: 'b' })));
+    assert.equal(cleanStrokes(new Array(41).fill({ c: 4, w: 0, p: [1, 1], k: 'b' })), null);
+  });
+
+  it('aceita a lata de tinta (um ponto, até 40) e rejeita malformada', () => {
+    assert.deepEqual(cleanStrokes([{ c: 4, w: 0, p: [500.2, 900], k: 'b' }]), [{ c: 4, w: 0, p: [500, 750], k: 'b' }]);
+    assert.equal(cleanStrokes([{ c: 4, w: 0, p: [1, 2, 3, 4], k: 'b' }]), null);
+    assert.ok(cleanStrokes(new Array(40).fill({ c: 1, w: 0, p: [5, 5], k: 'b' })));
+    assert.equal(cleanStrokes(new Array(41).fill({ c: 1, w: 0, p: [5, 5], k: 'b' })), null);
+  });
+
   it('limpa o texto', () => {
     assert.equal(cleanTelText('  oi\n\tmundo  '), 'oi mundo');
     assert.equal(cleanTelText('x'.repeat(200)).length, 80);

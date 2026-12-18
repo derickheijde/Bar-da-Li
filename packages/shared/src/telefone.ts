@@ -23,6 +23,8 @@ export const TEL_SIZES = 4;
 export const TEL_MAX_STROKES = 300;
 export const TEL_MAX_POINTS_PER_STROKE = 500;
 export const TEL_MAX_POINTS = 8_000;
+/** No máximo 40 latas de tinta por desenho (cada uma é refeita em quem vê o desenho). */
+export const TEL_MAX_FILLS = 40;
 
 export interface TelStroke {
   /** Índice da cor (a última, 15, é branco: serve de borracha). */
@@ -31,8 +33,8 @@ export interface TelStroke {
   w: number;
   /** x0,y0,x1,y1… inteiros de 0 a 1000 (x) e 0 a 750 (y). Nas formas: x0,y0,x1,y1 (dois cantos opostos). */
   p: number[];
-  /** Forma em vez de traço livre: 'r' retângulo (quadrado é um retângulo de lados iguais), 'e' elipse (círculo idem). */
-  k?: 'r' | 'e';
+  /** Forma em vez de traço livre: 'r' retângulo (quadrado é um retângulo de lados iguais), 'e' elipse (círculo idem), 'b' lata de tinta (p = [x,y]: pinta a área contínua daquele ponto). */
+  k?: 'r' | 'e' | 'b';
   /** Só nas formas: 1 = preenchida, 0 = só contorno. */
   f?: 0 | 1;
 }

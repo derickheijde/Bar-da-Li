@@ -1218,10 +1218,10 @@ html[data-theme='neon'] .tel-empty { border-color: #3b3a8f; color: var(--ink); b
 .tel-ring > i { position: absolute; inset: 0; opacity: .35; }
 .tel-ring.eraser { border-style: dashed; }
 .tel-ring.shape { border-radius: 2px; }
-.tel-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tel-toolbar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .tel-tool { min-height: 0; padding: 6px 2px; display: grid; justify-items: center; gap: 0; border-radius: 12px; background: #fff; color: #3a1d08; border: 2px solid #e6d5b4; cursor: pointer; box-shadow: none; }
 .tel-tool-icon { font-size: 20px; line-height: 1.1; }
-.tel-tool small { font-size: 10.5px; font-weight: 700; }
+.tel-tool small { font-size: 9.5px; font-weight: 700; }
 .tel-tool.on { outline: 3px solid #f4b32a; background: #fff3d1; }
 .tel-shape-opts { align-items: center; flex-wrap: wrap; }
 .tel-fill.on { background: #6e3b17; color: #fff6e0; }

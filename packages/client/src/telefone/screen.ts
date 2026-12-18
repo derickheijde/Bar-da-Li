@@ -84,6 +84,7 @@ function timerBar(view: TelView, ctx: TelScreenCtx): HTMLElement {
 
 const TOOLS: ReadonlyArray<{ id: PadTool; icon: string; label: string }> = [
   { id: 'brush', icon: '✏️', label: 'Pincel' },
+  { id: 'bucket', icon: '🪣', label: 'Balde' },
   { id: 'rect', icon: '▭', label: 'Retângulo' },
   { id: 'square', icon: '◻', label: 'Quadrado' },
   { id: 'ellipse', icon: '⬭', label: 'Elipse' },
@@ -92,7 +93,8 @@ const TOOLS: ReadonlyArray<{ id: PadTool; icon: string; label: string }> = [
 
 function colors(ctx: TelScreenCtx): HTMLElement {
   const tool = padTool();
-  const shape = tool.tool !== 'brush';
+  const shape = tool.tool !== 'brush' && tool.tool !== 'bucket';
+  const bucket = tool.tool === 'bucket';
   return h(
     'div',
     { class: 'tel-tools' },
@@ -110,6 +112,7 @@ function colors(ctx: TelScreenCtx): HTMLElement {
         h('button', { type: 'button', class: `secondary tel-fill${tool.fill ? ' on' : ''}`, role: 'switch', 'aria-checked': String(tool.fill), onClick: ctx.onFill }, tool.fill ? '■ Preenchida' : '□ Só contorno'),
         padHasPending() && h('button', { type: 'button', class: 'secondary tel-apply', onClick: ctx.onApply }, '✔ Aplicar forma'),
       ),
+    bucket && h('p', { class: 'muted small tel-hint' }, 'Toque numa área para pintar tudo o que estiver ligado a ela com a cor escolhida. Se a tinta vazar, feche as falhas do contorno. Máximo de 40 latas por desenho.'),
     shape && h('p', { class: 'muted small tel-hint' }, padHasPending() ? 'Arraste os quadradinhos para mudar o tamanho e arraste dentro da forma para mover. Toque fora para aplicar.' : 'Arraste no quadro para criar a forma. Depois dá para ajustar o tamanho e a posição.'),
     h(
       'div',
