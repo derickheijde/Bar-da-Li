@@ -124,10 +124,13 @@ export function cleanStrokes(raw: unknown): TelStroke[] | null {
   const out: TelStroke[] = [];
   for (const s of raw as unknown[]) {
     if (!s || typeof s !== 'object') return null;
-    const { c, w, p } = s as { c: unknown; w: unknown; p: unknown };
+    const { c, w, p, k, f } = s as { c: unknown; w: unknown; p: unknown; k?: unknown; f?: unknown };
     if (!Number.isInteger(c) || (c as number) < 0 || (c as number) >= TEL_COLORS) return null;
     if (!Number.isInteger(w) || (w as number) < 0 || (w as number) >= TEL_SIZES) return null;
+    if (k !== undefined && k !== 'r' && k !== 'e') return null;
+    if (f !== undefined && f !== 0 && f !== 1) return null;
     if (!Array.isArray(p) || p.length < 2 || p.length % 2 !== 0 || p.length / 2 > TEL_MAX_POINTS_PER_STROKE) return null;
+    if (k !== undefined && p.length !== 4) return null; // forma = dois cantos
     total += p.length / 2;
     if (total > TEL_MAX_POINTS) return null;
     const pts: number[] = [];
@@ -137,7 +140,7 @@ export function cleanStrokes(raw: unknown): TelStroke[] | null {
       if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
       pts.push(Math.max(0, Math.min(TEL_CANVAS_W, Math.round(x))), Math.max(0, Math.min(TEL_CANVAS_H, Math.round(y))));
     }
-    out.push({ c: c as number, w: w as number, p: pts });
+    out.push(k === undefined ? { c: c as number, w: w as number, p: pts } : { c: c as number, w: w as number, p: pts, k, f: (f ?? 0) as 0 | 1 });
   }
   return out;
 }

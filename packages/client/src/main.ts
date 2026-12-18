@@ -58,7 +58,7 @@ import { pruneIds } from './presidente/cards.ts';
 import { presScreen } from './presidente/screen.ts';
 import { chessScreen, formatClock } from './chess/screen.ts';
 import { telMsLeft, telScreen, updateTelTimer } from './telefone/screen.ts';
-import { padClear, padIsStroking, padOnStrokeEnd, padReset, padSetColor, padSetWidth, padStrokes, padUndo } from './telefone/pad.ts';
+import { padClear, padCommit, padIsStroking, padOnStrokeEnd, padReset, padSetColor, padSetFill, padSetTool, padSetWidth, padStrokes, padTool, padUndo } from './telefone/pad.ts';
 import { TableController } from './table/index.ts';
 import type { TableSeatInfo } from './table/index.ts';
 import { characterEditor, characterThumb } from './character/editor.ts';
@@ -2108,6 +2108,9 @@ function telGameScreen(room: RoomView, view: TelView): HTMLElement {
       onSubmitDraw: () => telSubmit(false),
       onColor: (c) => { padSetColor(c); render(); },
       onWidth: (w) => { padSetWidth(w); if (w >= 0) render(); },
+      onTool: (t) => { padSetTool(t); render(); },
+      onFill: () => { padSetFill(!padTool().fill); render(); },
+      onApply: () => { padCommit(); render(); },
       onUndo: () => { padUndo(); render(); },
       onClear: () => { padClear(); render(); },
       onNext: () => void telAct({ type: 'reveal_next' }),

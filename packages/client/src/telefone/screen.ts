@@ -1,7 +1,8 @@
 import { TEL_TEXT_MAX } from '@boteco/shared';
 import type { RoomView, TelEntry, TelView } from '@boteco/shared';
 import { h } from '../dom.ts';
-import { ERASER, TEL_COLOR_NAMES, TEL_PALETTE, TEL_WIDTHS, drawingCanvas, padCanvas, padCount, padLimitHit, padTool } from './pad.ts';
+import { ERASER, TEL_COLOR_NAMES, TEL_PALETTE, TEL_WIDTHS, drawingCanvas, padCanvas, padCount, padHasPending, padLimitHit, padTool } from './pad.ts';
+import type { PadTool } from './pad.ts';
 
 export interface TelScreenCtx {
   room: RoomView;
@@ -24,6 +25,9 @@ export interface TelScreenCtx {
   onSubmitDraw: () => void;
   onColor: (c: number) => void;
   onWidth: (w: number) => void;
+  onTool: (t: PadTool) => void;
+  onFill: () => void;
+  onApply: () => void;
   onUndo: () => void;
   onClear: () => void;
   onNext: () => void;
@@ -78,11 +82,35 @@ function timerBar(view: TelView, ctx: TelScreenCtx): HTMLElement {
   );
 }
 
+const TOOLS: ReadonlyArray<{ id: PadTool; icon: string; label: string }> = [
+  { id: 'brush', icon: '✏️', label: 'Pincel' },
+  { id: 'rect', icon: '▭', label: 'Retângulo' },
+  { id: 'square', icon: '◻', label: 'Quadrado' },
+  { id: 'ellipse', icon: '⬭', label: 'Elipse' },
+  { id: 'circle', icon: '◯', label: 'Círculo' },
+];
+
 function colors(ctx: TelScreenCtx): HTMLElement {
   const tool = padTool();
+  const shape = tool.tool !== 'brush';
   return h(
     'div',
     { class: 'tel-tools' },
+    h(
+      'div',
+      { class: 'tel-toolbar', role: 'radiogroup', 'aria-label': 'Ferramenta' },
+      ...TOOLS.map((t) =>
+        h('button', { type: 'button', class: `tel-tool${tool.tool === t.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(tool.tool === t.id), title: t.label, 'aria-label': t.label, onClick: () => ctx.onTool(t.id) }, h('span', { class: 'tel-tool-icon' }, t.icon), h('small', {}, t.label)),
+      ),
+    ),
+    shape &&
+      h(
+        'div',
+        { class: 'row tel-shape-opts' },
+        h('button', { type: 'button', class: `secondary tel-fill${tool.fill ? ' on' : ''}`, role: 'switch', 'aria-checked': String(tool.fill), onClick: ctx.onFill }, tool.fill ? '■ Preenchida' : '□ Só contorno'),
+        padHasPending() && h('button', { type: 'button', class: 'secondary tel-apply', onClick: ctx.onApply }, '✔ Aplicar forma'),
+      ),
+    shape && h('p', { class: 'muted small tel-hint' }, padHasPending() ? 'Arraste os quadradinhos para mudar o tamanho e arraste dentro da forma para mover. Toque fora para aplicar.' : 'Arraste no quadro para criar a forma. Depois dá para ajustar o tamanho e a posição.'),
     h(
       'div',
       { class: 'tel-colors', role: 'radiogroup', 'aria-label': 'Cor' },

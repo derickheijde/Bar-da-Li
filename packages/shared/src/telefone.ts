@@ -27,10 +27,14 @@ export const TEL_MAX_POINTS = 8_000;
 export interface TelStroke {
   /** Índice da cor (a última, 15, é branco: serve de borracha). */
   c: number;
-  /** Índice da espessura. */
+  /** Índice da espessura (nas formas, a do contorno). */
   w: number;
-  /** x0,y0,x1,y1… inteiros de 0 a 1000 (x) e 0 a 750 (y). */
+  /** x0,y0,x1,y1… inteiros de 0 a 1000 (x) e 0 a 750 (y). Nas formas: x0,y0,x1,y1 (dois cantos opostos). */
   p: number[];
+  /** Forma em vez de traço livre: 'r' retângulo (quadrado é um retângulo de lados iguais), 'e' elipse (círculo idem). */
+  k?: 'r' | 'e';
+  /** Só nas formas: 1 = preenchida, 0 = só contorno. */
+  f?: 0 | 1;
 }
 
 export type TelEntry =

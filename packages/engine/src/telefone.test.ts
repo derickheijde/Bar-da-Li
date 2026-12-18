@@ -153,6 +153,15 @@ describe('Telefone Sem Fio: regras', () => {
     assert.deepEqual(cleanStrokes([{ c: 2, w: 1, p: [-5, 900.4, 1500, 12.6] }]), [{ c: 2, w: 1, p: [0, 750, 1000, 13] }]);
   });
 
+  it('aceita formas (retângulo/elipse) com dois cantos e rejeita formas malformadas', () => {
+    assert.deepEqual(cleanStrokes([{ c: 2, w: 1, p: [10, 20, 300, 400], k: 'r', f: 1 }]), [{ c: 2, w: 1, p: [10, 20, 300, 400], k: 'r', f: 1 }]);
+    assert.deepEqual(cleanStrokes([{ c: 2, w: 1, p: [10.4, 20, 300, 999], k: 'e' }]), [{ c: 2, w: 1, p: [10, 20, 300, 750], k: 'e', f: 0 }]);
+    assert.equal(cleanStrokes([{ c: 2, w: 1, p: [10, 20, 300], k: 'r' }]), null);
+    assert.equal(cleanStrokes([{ c: 2, w: 1, p: [1, 2, 3, 4, 5, 6], k: 'r' }]), null);
+    assert.equal(cleanStrokes([{ c: 2, w: 1, p: [1, 2, 3, 4], k: 'x' }]), null);
+    assert.equal(cleanStrokes([{ c: 2, w: 1, p: [1, 2, 3, 4], k: 'r', f: 2 }]), null);
+  });
+
   it('limpa o texto', () => {
     assert.equal(cleanTelText('  oi\n\tmundo  '), 'oi mundo');
     assert.equal(cleanTelText('x'.repeat(200)).length, 80);

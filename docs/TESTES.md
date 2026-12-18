@@ -132,3 +132,4 @@ Toque em cada emoji e veja o personagem: 😏 recosta e alisa o queixo; 🤣 gar
 
 - v22: run19 (Mesas Reservadas, 22 verificações); server reserved.test.ts (18); client reserved/profile tests.
 - v23: engine `telefone.test.ts` (13); harness run20 (Telefone Sem Fio, 3 jogadores em 3 telas, 20 verificações).
+- v23b: formas e anel indicador no desenho (engine +1 teste; run20 com 30 verificações).

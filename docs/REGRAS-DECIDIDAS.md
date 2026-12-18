@@ -312,6 +312,6 @@ Escolhido pelo anfitrião no lobby (botão "🕵️ Hardcore"). Igual ao UNO nor
 - Sem envio: desenho em branco / "(sem resposta)"; na frase inicial vale a 1ª sugestão.
 - Privacidade: cada jogador só recebe a última entrada do álbum que está com ele; álbuns completos só na revelação.
 - Revelação: álbum por álbum, entrada por entrada; o dono do álbum controla o "Próximo" (se sair ou demorar 45 s, qualquer um avança). No fim, todos podem rever todos os álbuns.
-- Desenho: quadro 1000×750, 16 cores (a última é a borracha), 4 espessuras, desfazer e limpar; limites de 300 traços / 8.000 pontos (validados no servidor).
+- Desenho: quadro 1000×750, 16 cores (a última é a borracha), 4 espessuras, desfazer e limpar, anel indicador sob o mouse, formas (retângulo, quadrado, elipse, círculo; contorno ou preenchida; ajustáveis por alças e movíveis antes de aplicar); limites de 300 traços / 8.000 pontos (validados no servidor).
 - Quem sai no meio deixa as etapas em branco; com menos de 2 jogadores vai direto à revelação do que existe.
 - Mesas com mais de 6 jogadores: os assentos 7 a 12 aparecem em pé ao redor do salão (a mesa desenhada tem 6 cadeiras).

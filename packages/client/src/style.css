@@ -1212,6 +1212,23 @@ html[data-theme='neon'] .tel-width i { background: #e9e7ff; }
 html[data-theme='neon'] canvas.tel-pad, html[data-theme='neon'] canvas.tel-canvas { border-color: #a78bfa; }
 html[data-theme='neon'] .tel-color { border-color: #0e1334; box-shadow: 0 0 0 2px #a78bfa; }
 html[data-theme='neon'] .tel-empty { border-color: #3b3a8f; color: var(--ink); background: #0e1334; }
+.tel-stage { position: relative; width: min(100%, 760px, calc(62vh * 4 / 3)); justify-self: center; }
+.tel-stage canvas.tel-pad { width: 100%; }
+.tel-ring { position: absolute; z-index: 2; pointer-events: none; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid #fff; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000; box-sizing: border-box; overflow: hidden; }
+.tel-ring > i { position: absolute; inset: 0; opacity: .35; }
+.tel-ring.eraser { border-style: dashed; }
+.tel-ring.shape { border-radius: 2px; }
+.tel-toolbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tel-tool { min-height: 0; padding: 6px 2px; display: grid; justify-items: center; gap: 0; border-radius: 12px; background: #fff; color: #3a1d08; border: 2px solid #e6d5b4; cursor: pointer; box-shadow: none; }
+.tel-tool-icon { font-size: 20px; line-height: 1.1; }
+.tel-tool small { font-size: 10.5px; font-weight: 700; }
+.tel-tool.on { outline: 3px solid #f4b32a; background: #fff3d1; }
+.tel-shape-opts { align-items: center; flex-wrap: wrap; }
+.tel-fill.on { background: #6e3b17; color: #fff6e0; }
+.tel-hint { margin: 0; }
+html[data-theme='neon'] .tel-tool { background: #0e1334; border-color: #3b3a8f; color: var(--ink); }
+html[data-theme='neon'] .tel-tool.on { background: #2a1a66; outline-color: #a78bfa; }
+html[data-theme='neon'] .tel-fill.on { background: #6d28d9; color: #fff; }
 /* ===== Visual Cabaré: gerado a partir das regras do Neon (paleta vinho e dourado) e depois ajustado à mão ===== */
 html[data-theme='cabare'] {
   --wall: #1b080b;
@@ -1423,3 +1440,6 @@ html[data-theme='cabare'] canvas.tel-pad, html[data-theme='cabare'] canvas.tel-c
 html[data-theme='cabare'] .tel-color { border-color: #321016; box-shadow: 0 0 0 2px #d9b45a; }
 html[data-theme='cabare'] .tel-empty { border-color: #8a3f4c; color: var(--ink); background: #321016; }
 html[data-theme='cabare'] .tel-option.on { outline-color: #d9b45a; }
+html[data-theme='cabare'] .tel-tool { background: #321016; border-color: #8a3f4c; color: var(--ink); }
+html[data-theme='cabare'] .tel-tool.on { background: #4a1822; outline-color: #d9b45a; }
+html[data-theme='cabare'] .tel-fill.on { background: #ce3354; color: #fff; }
